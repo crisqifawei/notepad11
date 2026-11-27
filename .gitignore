@@ -1,0 +1,85 @@
+si# OS generated files #
+# OS generated files #
+######################
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.vscode
+.venv
+.agent
+
+# C++ Junk           #
+######################
+*.aps
+*.ilk
+*.lib
+*.obj
+*.opensdf
+*.pdb
+*.pyc
+*.res
+*.sdf
+*.suo
+*.tlog
+*.user
+*.VC.db*
+
+/.vs
+/.claude/settings.local.json
+/Bin
+#/Build/Ignore*
+#/Build/*portable*
+/Build/notepad11*setup*
+/Build/Resources
+/Build/Packages
+
+/_upgrade_backup
+
+/other_sln/packages
+/packages/
+/workspace/
+
+### changes by Version.ps1 script ###
+/_Version_*.cmd
+/_Version_*.lnk
+/Versions/build.txt
+/Versions/day.txt
+/res/Notepad11.exe.conf.manifest
+/minipath/res/MiniPath.exe.manifest.conf
+/src/VersionEx.h
+/minipath/src/VersionEx.h
+
+/test/test.log
+/Notepad11.VC.VC.opendb
+
+/grepWin/portables/*.zip
+
+/np11portableapp/Signing*.cmd
+/np11portableapp/Signing*.txt
+/np11portableapp/_buildname.txt
+/np11portableapp/Notepad11Portable*.7z
+/np11portableapp/Notepad11Portable*.exe
+/np11portableapp/Notepad11Portable*.exe
+/np11portableapp/Notepad11Portable/Notepad11Portable*.exe
+/np11portableapp/Notepad11Portable/App/AppInfo/appinfo.ini
+/np11portableapp/Notepad11Portable/App/AppInfo/installer.ini
+/np11portableapp/Notepad11Portable/App/DefaultData/settings/
+/np11portableapp/Notepad11Portable/App/Notepad11/x64/*.exe
+/np11portableapp/Notepad11Portable/App/Notepad11/x64/lng
+/np11portableapp/Notepad11Portable/App/Notepad11/x86/*.exe
+/np11portableapp/Notepad11Portable/App/Notepad11/x86/lng
+/np11portableapp/Notepad11Portable/App/Notepad11/Docs/
+#
+
+# Upgrade staging directory
+_upgrade_staging/
+
+# Research documents (local only)
+/todo/research/
+
+# ARM64 build intermediate directories
+**/ARM64/

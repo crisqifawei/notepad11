@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Documentation
+    url: https://notepad11.com/documents/notepad11/
+    about: General usage questions, installer/replacement setup, and project documentation live on the Notepad11 website.
+  - name: Notepad11 Readme (config, FAQ, shortcuts, …)
+    url: https://github.com/Notepad11/Notepad11/tree/master/readme
+    about: User-facing reference for Configuration.md, FAQ, KeyboardShortcuts, CmdLnOptions, FilePathHandling, Encryption, and more. Many "is this a bug?" questions are answered here. Please check there before filing an issue.

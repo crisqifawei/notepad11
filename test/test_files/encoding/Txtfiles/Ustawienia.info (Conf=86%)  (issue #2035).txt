@@ -1,0 +1,5 @@
+
+ Wgraæ plik ustawieñ "Notepad11.ini" do folderu "C:\Users\Marek\AppData\Roaming\Notepad11\Notepad11".
+ 
+ Poprawiony plik jêzykowy "np11lng.dll.mui" - zmieniona opcja w menu "Ustawienia" -> 
+  -> "Przyk³ad pojedyñczego pliku" na "Jedna Instancja Pliku".
