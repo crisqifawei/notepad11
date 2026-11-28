@@ -206,7 +206,7 @@ void MainWindow::applyTheme(QsciScintilla *editor)
     const QColor bg = dark_ ? QColor(QStringLiteral("#1e1e1e")) : QColor(QStringLiteral("#ffffff"));
     const QColor marginFg = dark_ ? QColor(QStringLiteral("#6e7681")) : QColor(QStringLiteral("#808080"));
     const QColor marginBg = dark_ ? QColor(QStringLiteral("#252526")) : QColor(QStringLiteral("#f7f7f7"));
-    const QColor caretBg = dark_ ? QColor(QStringLiteral("#2a2d2e")) : QColor(QStringLiteral("#eef6ff"));
+    const QColor caretBg = dark_ ? QColor(QStringLiteral("#2a2d2e")) : QColor(QStringLiteral("#f0f0f0"));
 
     editor->setColor(fg);
     editor->setPaper(bg);
