@@ -24,16 +24,21 @@ qt_add_executable(Notepad11 MACOSX_BUNDLE
     src/MainWindow.h
     src/FindReplaceDialog.cpp
     src/FindReplaceDialog.h
+    assets/Notepad11.icns
 )
 
 target_include_directories(Notepad11 PRIVATE ${QSCINTILLA_INCLUDE_DIR})
 target_link_libraries(Notepad11 PRIVATE Qt6::Widgets ${QSCINTILLA_LIBRARY})
+
+set_source_files_properties(assets/Notepad11.icns PROPERTIES
+    MACOSX_PACKAGE_LOCATION "Resources")
 
 set_target_properties(Notepad11 PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "Notepad11"
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.notepad11.Notepad11"
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_ICON_FILE "Notepad11.icns"
 )
 
 install(TARGETS Notepad11 BUNDLE DESTINATION .)
