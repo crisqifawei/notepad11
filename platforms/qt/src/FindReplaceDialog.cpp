@@ -32,12 +32,14 @@ FindReplaceDialog::FindReplaceDialog(QWidget *parent)
     optionsLayout->addWidget(wrapCheck_);
 
     auto *findBtn = new QPushButton(tr("&Find Next"), this);
+    auto *findAllBtn = new QPushButton(tr("Find &All"), this);
     auto *replaceBtn = new QPushButton(tr("&Replace"), this);
     auto *replaceAllBtn = new QPushButton(tr("Replace &All"), this);
     auto *closeBtn = new QPushButton(tr("&Close"), this);
 
     auto *buttons = new QHBoxLayout;
     buttons->addWidget(findBtn);
+    buttons->addWidget(findAllBtn);
     buttons->addWidget(replaceBtn);
     buttons->addWidget(replaceAllBtn);
     buttons->addStretch();
@@ -50,6 +52,9 @@ FindReplaceDialog::FindReplaceDialog(QWidget *parent)
 
     connect(findBtn, &QPushButton::clicked, this, [this] {
         emit findRequested(findEdit_->text(), options());
+    });
+    connect(findAllBtn, &QPushButton::clicked, this, [this] {
+        emit findAllRequested(findEdit_->text(), options());
     });
     connect(replaceBtn, &QPushButton::clicked, this, [this] {
         emit replaceRequested(findEdit_->text(), replaceEdit_->text(), options());

@@ -1,10 +1,22 @@
 #pragma once
 
+#include <QHash>
 #include <QMainWindow>
 
 #include "FindReplaceDialog.h"
 
 class QsciScintilla;
+class QTabWidget;
+class QListWidget;
+class QListWidgetItem;
+class QDockWidget;
+
+struct TabState
+{
+    QString filePath;
+    QString encodingName;
+    bool modified = false;
+};
 
 class MainWindow : public QMainWindow
 {
@@ -21,11 +33,14 @@ private slots:
     void openFile();
     bool saveFile();
     bool saveFileAs();
+    bool closeTab(int index);
     void showFindDialog();
     void showReplaceDialog();
     void onFindRequested(const QString &text, const SearchOptions &opts);
+    void onFindAllRequested(const QString &text, const SearchOptions &opts);
     void onReplaceRequested(const QString &text, const QString &replacement, const SearchOptions &opts);
     void onReplaceAllRequested(const QString &text, const QString &replacement, const SearchOptions &opts);
+    void onResultActivated(QListWidgetItem *item);
     void toggleDarkMode(bool enabled);
     void updateStatus(int line, int index);
     void about();
@@ -34,26 +49,30 @@ private:
     void createActions();
     void createMenus();
     void createToolBar();
-    void setupEditor();
-    void applyTheme();
+    void setupUi();
+    QsciScintilla *createEditor();
+    QsciScintilla *currentEditor() const;
+    void applyTheme(QsciScintilla *editor);
     void ensureFindDialog();
-    bool maybeSave();
-    bool loadFile(const QString &path);
-    bool writeFile(const QString &path);
-    void applyLexer(const QString &path);
+    bool maybeSaveEditor(QsciScintilla *editor);
+    bool loadFile(QsciScintilla *editor, const QString &path);
+    bool writeFile(QsciScintilla *editor, const QString &path);
+    void applyLexer(QsciScintilla *editor, const QString &path);
     void updateTitle();
+    void updateTabLabel(QsciScintilla *editor);
 
-    QsciScintilla *editor_ = nullptr;
+    QTabWidget *tabs_ = nullptr;
+    QListWidget *results_ = nullptr;
+    QDockWidget *resultsDock_ = nullptr;
     FindReplaceDialog *findDlg_ = nullptr;
-    QString currentFile_;
-    QString encodingName_;
-    bool isModified_ = false;
+    QHash<QsciScintilla *, TabState> states_;
     bool dark_ = false;
 
     QAction *newAct_ = nullptr;
     QAction *openAct_ = nullptr;
     QAction *saveAct_ = nullptr;
     QAction *saveAsAct_ = nullptr;
+    QAction *closeAct_ = nullptr;
     QAction *undoAct_ = nullptr;
     QAction *redoAct_ = nullptr;
     QAction *findAct_ = nullptr;

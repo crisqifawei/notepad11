@@ -3,15 +3,18 @@
 #include <QAction>
 #include <QCloseEvent>
 #include <QColor>
+#include <QDockWidget>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFont>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QStringConverter>
+#include <QTabWidget>
 #include <QToolBar>
 
 #include <Qsci/qsciscintilla.h>
@@ -115,46 +118,84 @@ QString decodeText(QByteArray data, QString *encodingOut)
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
-    setupEditor();
+    setupUi();
     createActions();
     createMenus();
     createToolBar();
-    applyTheme();
-    updateTitle();
-    resize(1000, 720);
+    resize(1100, 760);
 }
 
-void MainWindow::setupEditor()
+void MainWindow::setupUi()
 {
-    editor_ = new QsciScintilla(this);
-    setCentralWidget(editor_);
+    tabs_ = new QTabWidget(this);
+    tabs_->setTabsClosable(true);
+    tabs_->setMovable(true);
+    tabs_->setDocumentMode(true);
+    setCentralWidget(tabs_);
 
-    editor_->setUtf8(true);
-    editor_->setFont(QFont(QStringLiteral("Menlo"), 12));
-    editor_->setTabWidth(4);
-    editor_->setIndentationWidth(4);
-    editor_->setIndentationsUseTabs(false);
-    editor_->setAutoIndent(true);
-    editor_->setBraceMatching(QsciScintilla::SloppyBraceMatch);
-    editor_->setWrapMode(QsciScintilla::WrapNone);
+    connect(tabs_, &QTabWidget::tabCloseRequested, this, &MainWindow::closeTab);
+    connect(tabs_, &QTabWidget::currentChanged, this, [this](int) {
+        updateTitle();
+        if (QsciScintilla *editor = currentEditor()) {
+            int line = 0, index = 0;
+            editor->getCursorPosition(&line, &index);
+            updateStatus(line, index);
+        }
+    });
 
-    editor_->setMarginType(0, QsciScintilla::NumberMargin);
-    editor_->setMarginWidth(0, QStringLiteral("00000"));
-    editor_->setMarginLineNumbers(0, true);
+    results_ = new QListWidget(this);
+    resultsDock_ = new QDockWidget(tr("Search Results"), this);
+    resultsDock_->setObjectName(QStringLiteral("searchResultsDock"));
+    resultsDock_->setWidget(results_);
+    resultsDock_->setAllowedAreas(Qt::BottomDockWidgetArea);
+    addDockWidget(Qt::BottomDockWidgetArea, resultsDock_);
+    resultsDock_->hide();
+    connect(results_, &QListWidget::itemClicked, this, &MainWindow::onResultActivated);
 
-    editor_->setFolding(QsciScintilla::BoxedTreeFoldStyle);
-    editor_->setMarginSensitivity(2, true);
+    newFile();
+}
 
-    editor_->setCaretLineVisible(true);
+QsciScintilla *MainWindow::createEditor()
+{
+    auto *editor = new QsciScintilla;
 
-    connect(editor_, &QsciScintilla::textChanged, this, [this] {
-        isModified_ = true;
+    editor->setUtf8(true);
+    editor->setFont(QFont(QStringLiteral("Menlo"), 12));
+    editor->setTabWidth(4);
+    editor->setIndentationWidth(4);
+    editor->setIndentationsUseTabs(false);
+    editor->setAutoIndent(true);
+    editor->setBraceMatching(QsciScintilla::SloppyBraceMatch);
+    editor->setWrapMode(QsciScintilla::WrapNone);
+
+    editor->setMarginType(0, QsciScintilla::NumberMargin);
+    editor->setMarginWidth(0, QStringLiteral("00000"));
+    editor->setMarginLineNumbers(0, true);
+
+    editor->setFolding(QsciScintilla::BoxedTreeFoldStyle);
+    editor->setMarginSensitivity(2, true);
+
+    editor->setCaretLineVisible(true);
+
+    connect(editor, &QsciScintilla::modificationChanged, this, [this, editor](bool m) {
+        states_[editor].modified = m;
+        updateTabLabel(editor);
         updateTitle();
     });
-    connect(editor_, &QsciScintilla::cursorPositionChanged, this, &MainWindow::updateStatus);
+    connect(editor, &QsciScintilla::cursorPositionChanged, this, [this, editor](int line, int index) {
+        if (editor == currentEditor())
+            updateStatus(line, index);
+    });
+
+    return editor;
 }
 
-void MainWindow::applyTheme()
+QsciScintilla *MainWindow::currentEditor() const
+{
+    return qobject_cast<QsciScintilla *>(tabs_->currentWidget());
+}
+
+void MainWindow::applyTheme(QsciScintilla *editor)
 {
     const QColor fg = dark_ ? QColor(QStringLiteral("#d4d4d4")) : QColor(QStringLiteral("#000000"));
     const QColor bg = dark_ ? QColor(QStringLiteral("#1e1e1e")) : QColor(QStringLiteral("#ffffff"));
@@ -162,13 +203,13 @@ void MainWindow::applyTheme()
     const QColor marginBg = dark_ ? QColor(QStringLiteral("#252526")) : QColor(QStringLiteral("#f7f7f7"));
     const QColor caretBg = dark_ ? QColor(QStringLiteral("#2a2d2e")) : QColor(QStringLiteral("#eef6ff"));
 
-    editor_->setColor(fg);
-    editor_->setPaper(bg);
-    editor_->setMarginsForegroundColor(marginFg);
-    editor_->setMarginsBackgroundColor(marginBg);
-    editor_->setCaretLineBackgroundColor(caretBg);
+    editor->setColor(fg);
+    editor->setPaper(bg);
+    editor->setMarginsForegroundColor(marginFg);
+    editor->setMarginsBackgroundColor(marginBg);
+    editor->setCaretLineBackgroundColor(caretBg);
 
-    if (QsciLexer *lexer = editor_->lexer()) {
+    if (QsciLexer *lexer = editor->lexer()) {
         lexer->setDefaultColor(fg);
         lexer->setDefaultPaper(bg);
     }
@@ -192,13 +233,21 @@ void MainWindow::createActions()
     saveAsAct_->setShortcut(QKeySequence::SaveAs);
     connect(saveAsAct_, &QAction::triggered, this, [this] { saveFileAs(); });
 
+    closeAct_ = new QAction(tr("&Close Tab"), this);
+    closeAct_->setShortcut(QKeySequence::Close);
+    connect(closeAct_, &QAction::triggered, this, [this] { closeTab(tabs_->currentIndex()); });
+
     undoAct_ = new QAction(tr("&Undo"), this);
     undoAct_->setShortcut(QKeySequence::Undo);
-    connect(undoAct_, &QAction::triggered, editor_, &QsciScintilla::undo);
+    connect(undoAct_, &QAction::triggered, this, [this] {
+        if (currentEditor()) currentEditor()->undo();
+    });
 
     redoAct_ = new QAction(tr("&Redo"), this);
     redoAct_->setShortcut(QKeySequence::Redo);
-    connect(redoAct_, &QAction::triggered, editor_, &QsciScintilla::redo);
+    connect(redoAct_, &QAction::triggered, this, [this] {
+        if (currentEditor()) currentEditor()->redo();
+    });
 
     findAct_ = new QAction(tr("&Find..."), this);
     findAct_->setShortcut(QKeySequence::Find);
@@ -220,16 +269,26 @@ void MainWindow::createMenus()
     fileMenu->addAction(saveAct_);
     fileMenu->addAction(saveAsAct_);
     fileMenu->addSeparator();
+    fileMenu->addAction(closeAct_);
+    fileMenu->addSeparator();
     fileMenu->addAction(tr("&Quit"), QKeySequence::Quit, this, &QWidget::close);
 
     QMenu *editMenu = menuBar()->addMenu(tr("&Edit"));
     editMenu->addAction(undoAct_);
     editMenu->addAction(redoAct_);
     editMenu->addSeparator();
-    editMenu->addAction(tr("Cu&t"), QKeySequence::Cut, editor_, &QsciScintilla::cut);
-    editMenu->addAction(tr("&Copy"), QKeySequence::Copy, editor_, &QsciScintilla::copy);
-    editMenu->addAction(tr("&Paste"), QKeySequence::Paste, editor_, &QsciScintilla::paste);
-    editMenu->addAction(tr("Select &All"), QKeySequence::SelectAll, editor_, &QsciScintilla::selectAll);
+    editMenu->addAction(tr("Cu&t"), QKeySequence::Cut, [this] {
+        if (currentEditor()) currentEditor()->cut();
+    });
+    editMenu->addAction(tr("&Copy"), QKeySequence::Copy, [this] {
+        if (currentEditor()) currentEditor()->copy();
+    });
+    editMenu->addAction(tr("&Paste"), QKeySequence::Paste, [this] {
+        if (currentEditor()) currentEditor()->paste();
+    });
+    editMenu->addAction(tr("Select &All"), QKeySequence::SelectAll, [this] {
+        if (currentEditor()) currentEditor()->selectAll();
+    });
     editMenu->addSeparator();
     editMenu->addAction(findAct_);
     editMenu->addAction(replaceAct_);
@@ -257,64 +316,102 @@ void MainWindow::createToolBar()
 
 void MainWindow::newFile()
 {
-    if (!maybeSave())
-        return;
-    editor_->clear();
-    currentFile_.clear();
-    encodingName_.clear();
-    isModified_ = false;
-    editor_->setLexer(nullptr);
+    QsciScintilla *editor = createEditor();
+    states_.insert(editor, TabState());
+    applyTheme(editor);
+    tabs_->addTab(editor, tr("Untitled"));
+    tabs_->setCurrentWidget(editor);
     updateTitle();
 }
 
 void MainWindow::openFile()
 {
-    if (!maybeSave())
-        return;
-    const QString path = QFileDialog::getOpenFileName(
+    const QStringList paths = QFileDialog::getOpenFileNames(
         this, tr("Open File"), QString(),
         tr("All Files (*);;Text Files (*.txt *.md *.c *.cpp *.h *.py *.js *.json *.xml *.html *.css *.yml)"));
-    if (path.isEmpty())
+    if (paths.isEmpty())
         return;
-    if (!loadFile(path))
-        return;
-    currentFile_ = path;
-    isModified_ = false;
-    applyLexer(path);
+
+    for (const QString &path : paths) {
+        QsciScintilla *editor = createEditor();
+        states_.insert(editor, TabState());
+        if (!loadFile(editor, path)) {
+            states_.remove(editor);
+            delete editor;
+            continue;
+        }
+        states_[editor].filePath = path;
+        applyLexer(editor, path);
+        applyTheme(editor);
+        tabs_->addTab(editor, QFileInfo(path).fileName());
+        tabs_->setCurrentWidget(editor);
+        updateTabLabel(editor);
+    }
     updateTitle();
 }
 
 bool MainWindow::saveFile()
 {
-    if (currentFile_.isEmpty())
+    QsciScintilla *editor = currentEditor();
+    if (!editor)
+        return false;
+    if (states_[editor].filePath.isEmpty())
         return saveFileAs();
-    return writeFile(currentFile_);
+    return writeFile(editor, states_[editor].filePath);
 }
 
 bool MainWindow::saveFileAs()
 {
+    QsciScintilla *editor = currentEditor();
+    if (!editor)
+        return false;
     const QString path = QFileDialog::getSaveFileName(this, tr("Save As"), QString(), tr("All Files (*)"));
     if (path.isEmpty())
         return false;
-    currentFile_ = path;
-    applyLexer(path);
-    return writeFile(path);
+    states_[editor].filePath = path;
+    applyLexer(editor, path);
+    updateTabLabel(editor);
+    updateTitle();
+    return writeFile(editor, path);
 }
 
-bool MainWindow::maybeSave()
+bool MainWindow::closeTab(int index)
 {
-    if (!isModified_)
+    QsciScintilla *editor = qobject_cast<QsciScintilla *>(tabs_->widget(index));
+    if (!editor)
+        return true;
+    if (!maybeSaveEditor(editor))
+        return false;
+    tabs_->removeTab(index);
+    states_.remove(editor);
+    delete editor;
+    if (tabs_->count() == 0)
+        newFile();
+    updateTitle();
+    return true;
+}
+
+bool MainWindow::maybeSaveEditor(QsciScintilla *editor)
+{
+    if (!states_[editor].modified)
         return true;
     const auto ret = QMessageBox::warning(
         this, tr("Notepad11"),
         tr("The document has been modified.\nDo you want to save your changes?"),
         QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
-    if (ret == QMessageBox::Save)
-        return saveFile();
-    return ret == QMessageBox::Discard;
+    if (ret == QMessageBox::Cancel)
+        return false;
+    if (ret == QMessageBox::Save) {
+        if (states_[editor].filePath.isEmpty()) {
+            tabs_->setCurrentWidget(editor);
+            return saveFileAs();
+        }
+        return writeFile(editor, states_[editor].filePath);
+    }
+    return true;
 }
 
-bool MainWindow::loadFile(const QString &path)
+bool MainWindow::loadFile(QsciScintilla *editor, const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
@@ -324,36 +421,35 @@ bool MainWindow::loadFile(const QString &path)
 
     QByteArray data = file.readAll();
     const QsciScintilla::EolMode eol = detectEol(data);
-    editor_->setText(decodeText(data, &encodingName_));
-    editor_->setEolMode(eol);
-    editor_->setModified(false);
+    editor->setText(decodeText(data, &states_[editor].encodingName));
+    editor->setEolMode(eol);
+    editor->setModified(false);
     return true;
 }
 
-bool MainWindow::writeFile(const QString &path)
+bool MainWindow::writeFile(QsciScintilla *editor, const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         QMessageBox::warning(this, tr("Notepad11"), tr("Cannot write file:\n%1").arg(path));
         return false;
     }
-    file.write(editor_->text().toUtf8());
+    file.write(editor->text().toUtf8());
     file.close();
-    editor_->setModified(false);
-    isModified_ = false;
+    editor->setModified(false);
     updateTitle();
     statusBar()->showMessage(tr("Saved %1").arg(path), 3000);
     return true;
 }
 
-void MainWindow::applyLexer(const QString &path)
+void MainWindow::applyLexer(QsciScintilla *editor, const QString &path)
 {
     const QString suffix = QFileInfo(path).suffix().toLower();
     QsciLexer *lexer = createLexerFor(suffix);
-    editor_->setLexer(lexer);
+    editor->setLexer(lexer);
     if (lexer) {
-        lexer->setDefaultFont(editor_->font());
-        applyTheme();
+        lexer->setDefaultFont(editor->font());
+        applyTheme(editor);
     }
 }
 
@@ -363,6 +459,7 @@ void MainWindow::ensureFindDialog()
         return;
     findDlg_ = new FindReplaceDialog(this);
     connect(findDlg_, &FindReplaceDialog::findRequested, this, &MainWindow::onFindRequested);
+    connect(findDlg_, &FindReplaceDialog::findAllRequested, this, &MainWindow::onFindAllRequested);
     connect(findDlg_, &FindReplaceDialog::replaceRequested, this, &MainWindow::onReplaceRequested);
     connect(findDlg_, &FindReplaceDialog::replaceAllRequested, this, &MainWindow::onReplaceAllRequested);
 }
@@ -370,8 +467,8 @@ void MainWindow::ensureFindDialog()
 void MainWindow::showFindDialog()
 {
     ensureFindDialog();
-    if (editor_->hasSelectedText())
-        findDlg_->setFindText(editor_->selectedText());
+    if (currentEditor() && currentEditor()->hasSelectedText())
+        findDlg_->setFindText(currentEditor()->selectedText());
     findDlg_->setFindOnly(true);
     findDlg_->show();
     findDlg_->raise();
@@ -381,8 +478,8 @@ void MainWindow::showFindDialog()
 void MainWindow::showReplaceDialog()
 {
     ensureFindDialog();
-    if (editor_->hasSelectedText())
-        findDlg_->setFindText(editor_->selectedText());
+    if (currentEditor() && currentEditor()->hasSelectedText())
+        findDlg_->setFindText(currentEditor()->selectedText());
     findDlg_->setFindOnly(false);
     findDlg_->show();
     findDlg_->raise();
@@ -391,37 +488,80 @@ void MainWindow::showReplaceDialog()
 
 void MainWindow::onFindRequested(const QString &text, const SearchOptions &opts)
 {
-    if (text.isEmpty())
+    QsciScintilla *editor = currentEditor();
+    if (!editor || text.isEmpty())
         return;
-    const bool found = editor_->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, opts.wrap, true);
+    const bool found = editor->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, opts.wrap, true);
     if (!found)
         statusBar()->showMessage(tr("Text not found"), 3000);
 }
 
+void MainWindow::onFindAllRequested(const QString &text, const SearchOptions &opts)
+{
+    QsciScintilla *editor = currentEditor();
+    results_->clear();
+    if (!editor || text.isEmpty()) {
+        resultsDock_->show();
+        return;
+    }
+
+    editor->setCursorPosition(0, 0);
+    int count = 0;
+    bool found = editor->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, false, true);
+    while (found) {
+        int line = 0, index = 0;
+        editor->getCursorPosition(&line, &index);
+        const int startIndex = index - editor->selectedText().length();
+        auto *item = new QListWidgetItem(
+            QStringLiteral("%1: %2").arg(line + 1).arg(editor->text(line).trimmed()));
+        item->setData(Qt::UserRole, QPoint(line, startIndex));
+        results_->addItem(item);
+        ++count;
+        found = editor->findNext();
+    }
+
+    resultsDock_->setWindowTitle(tr("Search Results (%1)").arg(count));
+    resultsDock_->show();
+    resultsDock_->raise();
+}
+
+void MainWindow::onResultActivated(QListWidgetItem *item)
+{
+    QsciScintilla *editor = currentEditor();
+    if (!editor)
+        return;
+    const QPoint p = item->data(Qt::UserRole).toPoint();
+    editor->setCursorPosition(p.x(), p.y());
+    editor->ensureLineVisible(p.x());
+    editor->setFocus();
+}
+
 void MainWindow::onReplaceRequested(const QString &text, const QString &replacement, const SearchOptions &opts)
 {
-    if (text.isEmpty())
+    QsciScintilla *editor = currentEditor();
+    if (!editor || text.isEmpty())
         return;
-    if (editor_->selectedText() == text) {
-        editor_->replace(replacement);
-        editor_->findNext();
-    } else if (editor_->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, opts.wrap, true)) {
-        editor_->replace(replacement);
-        editor_->findNext();
+    if (editor->selectedText() == text) {
+        editor->replace(replacement);
+        editor->findNext();
+    } else if (editor->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, opts.wrap, true)) {
+        editor->replace(replacement);
+        editor->findNext();
     }
 }
 
 void MainWindow::onReplaceAllRequested(const QString &text, const QString &replacement, const SearchOptions &opts)
 {
-    if (text.isEmpty())
+    QsciScintilla *editor = currentEditor();
+    if (!editor || text.isEmpty())
         return;
-    editor_->setCursorPosition(0, 0);
+    editor->setCursorPosition(0, 0);
     int count = 0;
-    if (editor_->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, false, true)) {
+    if (editor->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, false, true)) {
         do {
-            editor_->replace(replacement);
+            editor->replace(replacement);
             ++count;
-        } while (editor_->findNext());
+        } while (editor->findNext());
     }
     statusBar()->showMessage(tr("Replaced %1 occurrence(s)").arg(count), 4000);
 }
@@ -429,18 +569,24 @@ void MainWindow::onReplaceAllRequested(const QString &text, const QString &repla
 void MainWindow::toggleDarkMode(bool enabled)
 {
     dark_ = enabled;
-    applyTheme();
+    for (int i = 0; i < tabs_->count(); ++i) {
+        if (auto *editor = qobject_cast<QsciScintilla *>(tabs_->widget(i)))
+            applyTheme(editor);
+    }
 }
 
 void MainWindow::updateStatus(int line, int index)
 {
+    QsciScintilla *editor = currentEditor();
+    if (!editor)
+        return;
     QString eol;
-    switch (editor_->eolMode()) {
+    switch (editor->eolMode()) {
     case QsciScintilla::EolWindows: eol = QStringLiteral("CRLF"); break;
     case QsciScintilla::EolMac: eol = QStringLiteral("CR"); break;
     default: eol = QStringLiteral("LF"); break;
     }
-    const QString enc = encodingName_.isEmpty() ? QStringLiteral("UTF-8") : encodingName_;
+    const QString enc = states_[editor].encodingName.isEmpty() ? QStringLiteral("UTF-8") : states_[editor].encodingName;
     statusBar()->showMessage(QStringLiteral("Ln %1, Col %2   %3   %4")
                                  .arg(line + 1)
                                  .arg(index + 1)
@@ -455,16 +601,35 @@ void MainWindow::about()
 
 void MainWindow::updateTitle()
 {
-    QString title = currentFile_.isEmpty() ? tr("Untitled") : QFileInfo(currentFile_).fileName();
-    if (isModified_)
-        title += QLatin1Char('*');
-    setWindowTitle(QStringLiteral("%1 - Notepad11").arg(title));
+    QsciScintilla *editor = currentEditor();
+    QString path = tr("Untitled");
+    if (editor && !states_[editor].filePath.isEmpty())
+        path = states_[editor].filePath;
+    if (editor && states_[editor].modified)
+        path += QLatin1Char('*');
+    setWindowTitle(QStringLiteral("%1 - Notepad11").arg(path));
+}
+
+void MainWindow::updateTabLabel(QsciScintilla *editor)
+{
+    const int index = tabs_->indexOf(editor);
+    if (index < 0)
+        return;
+    QString name = states_[editor].filePath.isEmpty() ? tr("Untitled")
+                                                     : QFileInfo(states_[editor].filePath).fileName();
+    if (states_[editor].modified)
+        name += QLatin1Char('*');
+    tabs_->setTabText(index, name);
+    tabs_->setTabToolTip(index, states_[editor].filePath);
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (maybeSave())
-        event->accept();
-    else
-        event->ignore();
+    while (tabs_->count() > 0) {
+        if (!closeTab(0)) {
+            event->ignore();
+            return;
+        }
+    }
+    event->accept();
 }

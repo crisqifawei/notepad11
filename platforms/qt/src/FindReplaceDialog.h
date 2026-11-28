@@ -30,6 +30,7 @@ public:
 
 signals:
     void findRequested(const QString &text, const SearchOptions &opts);
+    void findAllRequested(const QString &text, const SearchOptions &opts);
     void replaceRequested(const QString &text, const QString &replacement, const SearchOptions &opts);
     void replaceAllRequested(const QString &text, const QString &replacement, const SearchOptions &opts);
 
