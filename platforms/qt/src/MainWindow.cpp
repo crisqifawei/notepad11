@@ -3,6 +3,7 @@
 #include <QAction>
 #include <QCloseEvent>
 #include <QColor>
+#include <QColorDialog>
 #include <QDockWidget>
 #include <QFile>
 #include <QFileDialog>
@@ -41,6 +42,8 @@
 #include <Qsci/qscilexercmake.h>
 
 namespace {
+
+constexpr int kHighlightIndicator = 16;
 
 QsciLexer *createLexerFor(const QString &suffix)
 {
@@ -186,6 +189,8 @@ QsciScintilla *MainWindow::createEditor()
         if (editor == currentEditor())
             updateStatus(line, index);
     });
+
+    setupContextMenu(editor);
 
     return editor;
 }
@@ -451,6 +456,75 @@ void MainWindow::applyLexer(QsciScintilla *editor, const QString &path)
         lexer->setDefaultFont(editor->font());
         applyTheme(editor);
     }
+}
+
+void MainWindow::setupContextMenu(QsciScintilla *editor)
+{
+    editor->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(editor, &QWidget::customContextMenuRequested, this, [this, editor](const QPoint &pos) {
+        QMenu *menu = editor->createStandardContextMenu();
+        menu->addSeparator();
+        QMenu *hl = menu->addMenu(tr("Highlight all occurrences"));
+
+        const struct { const char *label; const char *color; } presets[] = {
+            {"Yellow", "#ffeb3b"},
+            {"Green",  "#8bc34a"},
+            {"Cyan",   "#4dd0e1"},
+            {"Red",    "#ef5350"},
+            {"Orange", "#ff9800"},
+            {"Violet", "#ab47bc"},
+        };
+        for (const auto &p : presets) {
+            hl->addAction(tr(p.label), [this, editor, p] {
+                highlightAll(editor, QColor(QString::fromLatin1(p.color)));
+            });
+        }
+
+        hl->addSeparator();
+        hl->addAction(tr("Custom color..."), [this, editor] {
+            const QColor c = QColorDialog::getColor(
+                QColor(QStringLiteral("#ffeb3b")), this, tr("Highlight color"));
+            if (c.isValid())
+                highlightAll(editor, c);
+        });
+        hl->addSeparator();
+        hl->addAction(tr("Clear highlight"), [this, editor] { clearHighlight(editor); });
+
+        menu->exec(editor->mapToGlobal(pos));
+        delete menu;
+    });
+}
+
+void MainWindow::highlightAll(QsciScintilla *editor, const QColor &color)
+{
+    const QString sel = editor->selectedText();
+    if (sel.isEmpty())
+        return;
+
+    int origLineFrom = 0, origIndexFrom = 0, origLineTo = 0, origIndexTo = 0;
+    editor->getSelection(&origLineFrom, &origIndexFrom, &origLineTo, &origIndexTo);
+
+    clearHighlight(editor);
+    editor->indicatorDefine(QsciScintilla::RoundBoxIndicator, kHighlightIndicator);
+    editor->setIndicatorForegroundColor(color, kHighlightIndicator);
+    editor->SendScintilla(QsciScintilla::SCI_INDICSETALPHA, kHighlightIndicator, 120);
+
+    editor->setCursorPosition(0, 0);
+    bool found = editor->findFirst(sel, false, true, false, false, true);
+    while (found) {
+        int lineFrom = 0, indexFrom = 0, lineTo = 0, indexTo = 0;
+        editor->getSelection(&lineFrom, &indexFrom, &lineTo, &indexTo);
+        editor->fillIndicatorRange(lineFrom, indexFrom, lineTo, indexTo, kHighlightIndicator);
+        found = editor->findNext();
+    }
+
+    editor->setSelection(origLineFrom, origIndexFrom, origLineTo, origIndexTo);
+}
+
+void MainWindow::clearHighlight(QsciScintilla *editor)
+{
+    const int lastLine = editor->lines() - 1;
+    editor->clearIndicatorRange(0, 0, lastLine, editor->lineLength(lastLine), kHighlightIndicator);
 }
 
 void MainWindow::ensureFindDialog()

@@ -58,6 +58,9 @@ private:
     bool loadFile(QsciScintilla *editor, const QString &path);
     bool writeFile(QsciScintilla *editor, const QString &path);
     void applyLexer(QsciScintilla *editor, const QString &path);
+    void setupContextMenu(QsciScintilla *editor);
+    void highlightAll(QsciScintilla *editor, const QColor &color);
+    void clearHighlight(QsciScintilla *editor);
     void updateTitle();
     void updateTabLabel(QsciScintilla *editor);
 
