@@ -52,4 +52,5 @@ test/test_files/encoding/UTF-32/*.txt   -text
 *.gif           binary
 *.tif           binary
 *.tiff          binary
+*.dmg           binary
 
