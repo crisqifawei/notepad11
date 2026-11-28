@@ -78,11 +78,11 @@ QsciLexer *createLexerFor(const QString &suffix)
     return nullptr;
 }
 
-QsciScintilla::EolMode detectEol(const QByteArray &data)
+QsciScintilla::EolMode detectEol(const QString &text)
 {
-    if (data.contains("\r\n"))
+    if (text.contains(QStringLiteral("\r\n")))
         return QsciScintilla::EolWindows;
-    if (data.contains('\r'))
+    if (text.contains(QLatin1Char('\r')))
         return QsciScintilla::EolMac;
     return QsciScintilla::EolUnix;
 }
@@ -424,10 +424,11 @@ bool MainWindow::loadFile(QsciScintilla *editor, const QString &path)
         return false;
     }
 
-    QByteArray data = file.readAll();
-    const QsciScintilla::EolMode eol = detectEol(data);
-    editor->setText(decodeText(data, &states_[editor].encodingName));
+    const QByteArray data = file.readAll();
+    const QString text = decodeText(data, &states_[editor].encodingName);
+    const QsciScintilla::EolMode eol = detectEol(text);
     editor->setEolMode(eol);
+    editor->setText(text);
     editor->setModified(false);
     return true;
 }
@@ -579,20 +580,24 @@ void MainWindow::onFindAllRequested(const QString &text, const SearchOptions &op
         return;
     }
 
+    int origLine = 0, origIndex = 0;
+    editor->getCursorPosition(&origLine, &origIndex);
+
     editor->setCursorPosition(0, 0);
     int count = 0;
     bool found = editor->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, false, true);
     while (found) {
-        int line = 0, index = 0;
-        editor->getCursorPosition(&line, &index);
-        const int startIndex = index - editor->selectedText().length();
+        int lineFrom = 0, indexFrom = 0, lineTo = 0, indexTo = 0;
+        editor->getSelection(&lineFrom, &indexFrom, &lineTo, &indexTo);
         auto *item = new QListWidgetItem(
-            QStringLiteral("%1: %2").arg(line + 1).arg(editor->text(line).trimmed()));
-        item->setData(Qt::UserRole, QPoint(line, startIndex));
+            QStringLiteral("%1: %2").arg(lineFrom + 1).arg(editor->text(lineFrom).trimmed()));
+        item->setData(Qt::UserRole, QPoint(lineFrom, indexFrom));
         results_->addItem(item);
         ++count;
         found = editor->findNext();
     }
+
+    editor->setCursorPosition(origLine, origIndex);
 
     resultsDock_->setWindowTitle(tr("Search Results (%1)").arg(count));
     resultsDock_->show();
@@ -615,13 +620,9 @@ void MainWindow::onReplaceRequested(const QString &text, const QString &replacem
     QsciScintilla *editor = currentEditor();
     if (!editor || text.isEmpty())
         return;
-    if (editor->selectedText() == text) {
+    if (editor->selectedText() == text)
         editor->replace(replacement);
-        editor->findNext();
-    } else if (editor->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, opts.wrap, true)) {
-        editor->replace(replacement);
-        editor->findNext();
-    }
+    editor->findFirst(text, opts.regex, opts.caseSensitive, opts.wholeWord, opts.wrap, true);
 }
 
 void MainWindow::onReplaceAllRequested(const QString &text, const QString &replacement, const SearchOptions &opts)
