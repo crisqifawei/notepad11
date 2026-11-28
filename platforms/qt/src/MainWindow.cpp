@@ -699,8 +699,9 @@ void MainWindow::updateTabLabel(QsciScintilla *editor)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    while (tabs_->count() > 0) {
-        if (!closeTab(0)) {
+    for (int i = 0; i < tabs_->count(); ++i) {
+        QsciScintilla *editor = qobject_cast<QsciScintilla *>(tabs_->widget(i));
+        if (editor && !maybeSaveEditor(editor)) {
             event->ignore();
             return;
         }
