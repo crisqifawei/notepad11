@@ -242,6 +242,20 @@ void MainWindow::applyTheme(QsciScintilla *editor)
     if (QsciLexer *lexer = editor->lexer()) {
         lexer->setDefaultColor(fg);
         lexer->setDefaultPaper(bg);
+        if (dark_) {
+            // 暗色主题下把各 style 的深色默认配色提亮，保留色相区分，避免高亮不可见。
+            for (int style = 1; style < 128; ++style) {
+                if (lexer->description(style).isEmpty())
+                    continue;
+                const QColor c = lexer->defaultColor(style);
+                int h, s, l, a;
+                c.getHsl(&h, &s, &l, &a);
+                if (l < 140) {
+                    l = 140 + (l * 80) / 140;
+                    lexer->setColor(QColor::fromHsl(h, s, l, a), style);
+                }
+            }
+        }
     }
 }
 
@@ -530,6 +544,8 @@ void MainWindow::applyLexer(QsciScintilla *editor, const QString &path)
     if (lexer) {
         lexer->setDefaultFont(editor->font());
         applyTheme(editor);
+        // loadFile 先 setText 再 setLexer，需显式触发重新着色才能立即高亮。
+        editor->recolor(0, editor->length());
     }
 }
 
