@@ -17,10 +17,12 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
 #include <QStatusBar>
 #include <QStringConverter>
+#include <QSvgRenderer>
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
@@ -353,26 +355,37 @@ void MainWindow::createToolBar()
 
 void MainWindow::loadToolbarIcons()
 {
-    // 继承原版 res/Toolbar2.bmp 的 24px 工具栏位图条: 原版用
-    // ImageList_AddMasked(..., CLR_DEFAULT), 即以位图左上角像素颜色作为透明色,
-    // 图标按 宽度/高度 均分横向切分。此处按同一约定切出 QIcon。
-    const QImage strip(QStringLiteral(":/toolbar/Toolbar2"));
-    if (strip.isNull())
-        return;
+    // 工具栏图标改为矢量 SVG (assets/icons/*.svg), 经 QSvgRenderer 光栅化。
+    // 原版只有 24px 位图, 在 Retina (2x) 屏上会被 Qt 放大导致模糊; SVG 可按
+    // 目标像素密度重新渲染, 因此同时生成 1x 与 2x 两张 QPixmap, 让 QIcon 在
+    // 不同 DPR 屏幕上都能保持锐利。
+    static const struct { int index; const char *path; } kIcons[] = {
+        { 0, ":/icons/new.svg" },
+        { 1, ":/icons/open.svg" },
+        { 3, ":/icons/save.svg" },
+        { 4, ":/icons/undo.svg" },
+        { 5, ":/icons/redo.svg" },
+        { 9, ":/icons/find.svg" },
+    };
 
-    const int size = strip.height();        // 24
-    const int count = strip.width() / size; // 32
-    const QColor transparent = strip.pixelColor(0, 0);
+    constexpr int kLogicalSize = 24;
+    for (const auto &entry : kIcons) {
+        QSvgRenderer renderer(QString::fromLatin1(entry.path));
+        if (!renderer.isValid())
+            continue;
 
-    for (int i = 0; i < count; ++i) {
-        QImage icon = strip.copy(i * size, 0, size, size).convertToFormat(QImage::Format_ARGB32);
-        for (int y = 0; y < size; ++y) {
-            for (int x = 0; x < size; ++x) {
-                if (icon.pixelColor(x, y) == transparent)
-                    icon.setPixelColor(x, y, QColor(0, 0, 0, 0));
-            }
+        QIcon icon;
+        for (const qreal dpr : { 1.0, 2.0 }) {
+            const int px = qRound(kLogicalSize * dpr);
+            QPixmap pixmap(px, px);
+            pixmap.setDevicePixelRatio(dpr);
+            pixmap.fill(Qt::transparent);
+            QPainter painter(&pixmap);
+            renderer.render(&painter, QRectF(0, 0, kLogicalSize, kLogicalSize));
+            painter.end();
+            icon.addPixmap(pixmap);
         }
-        toolbarIcons_.append(QIcon(QPixmap::fromImage(icon)));
+        toolbarIcons_.insert(entry.index, icon);
     }
 }
 

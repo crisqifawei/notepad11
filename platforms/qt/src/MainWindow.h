@@ -76,7 +76,7 @@ private:
     FindReplaceDialog *findDlg_ = nullptr;
     UpdateChecker *updater_ = nullptr;
     QHash<QsciScintilla *, TabState> states_;
-    QList<QIcon> toolbarIcons_;
+    QHash<int, QIcon> toolbarIcons_;
     bool dark_ = false;
 
     QAction *newAct_ = nullptr;

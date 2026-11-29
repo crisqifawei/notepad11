@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.21)
-project(Notepad11 VERSION 7.26.0 LANGUAGES CXX)
+project(Notepad11 VERSION 7.26.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg)
 
 # ---------------------------------------------------------------------------
 # QScintilla (Qt6)
@@ -93,4 +93,4 @@ endif()
 
 target_compile_definitions(Notepad11 PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_include_directories(Notepad11 PRIVATE ${QSCINTILLA_INCLUDE_DIR})
-target_link_libraries(Notepad11 PRIVATE Qt6::Widgets Qt6::Network ${QSCINTILLA_LIBRARY})
+target_link_libraries(Notepad11 PRIVATE Qt6::Widgets Qt6::Network Qt6::Svg ${QSCINTILLA_LIBRARY})
