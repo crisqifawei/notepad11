@@ -24,6 +24,11 @@ Notepad11 is a Windows-only Win32 C/C++ text editor built on Scintilla/Lexilla, 
 | `src\MuiLanguage.c/h` | MUI language DLL loading |
 | `src\StyleLexers\styleLex<name>.c` | Per-language `EDITLEXER` definitions |
 
+## Toolbar image format
+
+- The toolbar is a single 32-bit (BGRA) BMP strip: `res\Toolbar.bmp` (16 px) and `res\Toolbar2.bmp` (24 px), 32 icons each, split evenly (`width / height`). Transparency is the top-left pixel color (Win32 `ImageList_AddMasked(..., CLR_DEFAULT)`); the strip's own alpha channel marks the background `(0,0,0,0)`.
+- Button order and icon indices are `s_tbbMainWnd[]` in `src\Notepad11.c`: the first `TBBUTTON` field is the zero-based strip index, the second the `IDT_*` command (e.g. `{ 0, IDT_FILE_NEW, ... }`). `TBBUTTON_DEFAULT_IDS` lists the default visible subset.
+
 ## Menu and command dispatch
 
 - `MsgInitMenu()` (`WM_INITMENU`) controls menu enable/check state.
