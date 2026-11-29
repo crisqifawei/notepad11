@@ -406,7 +406,11 @@ void MainWindow::openFile()
         tr("All Files (*);;Text Files (*.txt *.md *.c *.cpp *.h *.py *.js *.json *.xml *.html *.css *.yml)"));
     if (paths.isEmpty())
         return;
+    openPaths(paths);
+}
 
+void MainWindow::openPaths(const QStringList &paths)
+{
     for (const QString &path : paths) {
         QsciScintilla *editor = createEditor();
         states_.insert(editor, TabState());

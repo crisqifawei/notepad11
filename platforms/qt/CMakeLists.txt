@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Notepad11 VERSION 7.26.1 LANGUAGES CXX)
+project(Notepad11 VERSION 7.26.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,6 +59,7 @@ set(NOTEPAD11_SOURCES
 )
 
 if(APPLE)
+    configure_file(assets/Info.plist.in ${CMAKE_BINARY_DIR}/Info.plist @ONLY)
     qt_add_executable(Notepad11 MACOSX_BUNDLE
         ${NOTEPAD11_SOURCES}
         assets/Notepad11.icns
@@ -74,6 +75,7 @@ if(APPLE)
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_ICON_FILE "Notepad11.icns"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_BINARY_DIR}/Info.plist"
     )
 
     install(TARGETS Notepad11 BUNDLE DESTINATION .)

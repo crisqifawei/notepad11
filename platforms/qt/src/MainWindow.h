@@ -27,6 +27,7 @@ class MainWindow : public QMainWindow
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    void openPaths(const QStringList &paths);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
