@@ -8,6 +8,7 @@
 *.cfg           text eol=crlf
 *.cmd           text eol=crlf
 *.config        text eol=crlf
+*.bat           text eol=crlf
 *.build         text eol=crlf
 *.cpp           text eol=crlf
 *.h             text eol=crlf
