@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/logo">
+        <file alias="logo">assets/logo.ico</file>
+    </qresource>
+    <qresource prefix="/toolbar">
+        <file alias="Toolbar2">assets/Toolbar2.bmp</file>
+        <file alias="Toolbar">assets/Toolbar.bmp</file>
+    </qresource>
+</RCC>

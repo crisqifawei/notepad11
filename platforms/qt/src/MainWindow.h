@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QHash>
+#include <QIcon>
+#include <QList>
 #include <QMainWindow>
 
 #include "FindReplaceDialog.h"
@@ -49,6 +51,7 @@ private:
     void createActions();
     void createMenus();
     void createToolBar();
+    void loadToolbarIcons();
     void setupUi();
     QsciScintilla *createEditor();
     QsciScintilla *currentEditor() const;
@@ -69,6 +72,7 @@ private:
     QDockWidget *resultsDock_ = nullptr;
     FindReplaceDialog *findDlg_ = nullptr;
     QHash<QsciScintilla *, TabState> states_;
+    QList<QIcon> toolbarIcons_;
     bool dark_ = false;
 
     QAction *newAct_ = nullptr;

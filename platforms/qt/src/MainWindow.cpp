@@ -9,10 +9,12 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFont>
+#include <QImage>
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QStatusBar>
 #include <QStringConverter>
 #include <QTabWidget>
@@ -122,6 +124,7 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setupUi();
+    loadToolbarIcons();
     createActions();
     createMenus();
     createToolBar();
@@ -202,17 +205,26 @@ QsciScintilla *MainWindow::currentEditor() const
 
 void MainWindow::applyTheme(QsciScintilla *editor)
 {
-    const QColor fg = dark_ ? QColor(QStringLiteral("#d4d4d4")) : QColor(QStringLiteral("#000000"));
-    const QColor bg = dark_ ? QColor(QStringLiteral("#1e1e1e")) : QColor(QStringLiteral("#ffffff"));
-    const QColor marginFg = dark_ ? QColor(QStringLiteral("#6e7681")) : QColor(QStringLiteral("#808080"));
-    const QColor marginBg = dark_ ? QColor(QStringLiteral("#252526")) : QColor(QStringLiteral("#f7f7f7"));
-    const QColor caretBg = dark_ ? QColor(QStringLiteral("#2a2d2e")) : QColor(QStringLiteral("#f0f0f0"));
+    // 亮色沿用原 Qt 版配色; 暗色继承原版 res/StdDarkModeScheme.ini 的
+    // "NewSombra" 主题 [Common Base] 配色。
+    const QColor fg = dark_ ? QColor(QStringLiteral("#DEDEDE")) : QColor(QStringLiteral("#000000"));
+    const QColor bg = dark_ ? QColor(QStringLiteral("#141414")) : QColor(QStringLiteral("#ffffff"));
+    const QColor marginFg = dark_ ? QColor(QStringLiteral("#A5FAFA")) : QColor(QStringLiteral("#808080"));
+    const QColor marginBg = dark_ ? QColor(QStringLiteral("#454545")) : QColor(QStringLiteral("#f7f7f7"));
+    // 原版 Current Line Background = back:#F2F20D; alpha:50, 在 #141414 上混合后约 #404013。
+    const QColor caretBg = dark_ ? QColor(QStringLiteral("#404013")) : QColor(QStringLiteral("#f0f0f0"));
+    const QColor selFg = dark_ ? QColor(QStringLiteral("#F2460D")) : QColor(QStringLiteral("#ffffff"));
+    const QColor selBg = dark_ ? QColor(QStringLiteral("#4F51E0")) : QColor(QStringLiteral("#3d78c2"));
 
     editor->setColor(fg);
     editor->setPaper(bg);
     editor->setMarginsForegroundColor(marginFg);
     editor->setMarginsBackgroundColor(marginBg);
     editor->setCaretLineBackgroundColor(caretBg);
+    editor->setSelectionForegroundColor(selFg);
+    editor->setSelectionBackgroundColor(selBg);
+    editor->setMatchedBraceForegroundColor(dark_ ? QColor(QStringLiteral("#0DF145")) : QColor(QStringLiteral("#ff0000")));
+    editor->setMatchedBraceBackgroundColor(dark_ ? QColor(QStringLiteral("#3d3d3d")) : QColor(QStringLiteral("#e0e0e0")));
 
     if (QsciLexer *lexer = editor->lexer()) {
         lexer->setDefaultColor(fg);
@@ -224,14 +236,17 @@ void MainWindow::createActions()
 {
     newAct_ = new QAction(tr("&New"), this);
     newAct_->setShortcut(QKeySequence::New);
+    newAct_->setIcon(toolbarIcons_.value(0));
     connect(newAct_, &QAction::triggered, this, &MainWindow::newFile);
 
     openAct_ = new QAction(tr("&Open..."), this);
     openAct_->setShortcut(QKeySequence::Open);
+    openAct_->setIcon(toolbarIcons_.value(1));
     connect(openAct_, &QAction::triggered, this, &MainWindow::openFile);
 
     saveAct_ = new QAction(tr("&Save"), this);
     saveAct_->setShortcut(QKeySequence::Save);
+    saveAct_->setIcon(toolbarIcons_.value(3));
     connect(saveAct_, &QAction::triggered, this, [this] { saveFile(); });
 
     saveAsAct_ = new QAction(tr("Save &As..."), this);
@@ -244,18 +259,21 @@ void MainWindow::createActions()
 
     undoAct_ = new QAction(tr("&Undo"), this);
     undoAct_->setShortcut(QKeySequence::Undo);
+    undoAct_->setIcon(toolbarIcons_.value(4));
     connect(undoAct_, &QAction::triggered, this, [this] {
         if (currentEditor()) currentEditor()->undo();
     });
 
     redoAct_ = new QAction(tr("&Redo"), this);
     redoAct_->setShortcut(QKeySequence::Redo);
+    redoAct_->setIcon(toolbarIcons_.value(5));
     connect(redoAct_, &QAction::triggered, this, [this] {
         if (currentEditor()) currentEditor()->redo();
     });
 
     findAct_ = new QAction(tr("&Find..."), this);
     findAct_->setShortcut(QKeySequence::Find);
+    findAct_->setIcon(toolbarIcons_.value(9));
     connect(findAct_, &QAction::triggered, this, &MainWindow::showFindDialog);
 
     replaceAct_ = new QAction(tr("&Replace..."), this);
@@ -309,6 +327,7 @@ void MainWindow::createToolBar()
 {
     QToolBar *toolbar = addToolBar(tr("Main"));
     toolbar->setMovable(false);
+    toolbar->setIconSize(QSize(24, 24));
     toolbar->addAction(newAct_);
     toolbar->addAction(openAct_);
     toolbar->addAction(saveAct_);
@@ -317,6 +336,31 @@ void MainWindow::createToolBar()
     toolbar->addAction(redoAct_);
     toolbar->addSeparator();
     toolbar->addAction(findAct_);
+}
+
+void MainWindow::loadToolbarIcons()
+{
+    // 继承原版 res/Toolbar2.bmp 的 24px 工具栏位图条: 原版用
+    // ImageList_AddMasked(..., CLR_DEFAULT), 即以位图左上角像素颜色作为透明色,
+    // 图标按 宽度/高度 均分横向切分。此处按同一约定切出 QIcon。
+    const QImage strip(QStringLiteral(":/toolbar/Toolbar2"));
+    if (strip.isNull())
+        return;
+
+    const int size = strip.height();        // 24
+    const int count = strip.width() / size; // 32
+    const QColor transparent = strip.pixelColor(0, 0);
+
+    for (int i = 0; i < count; ++i) {
+        QImage icon = strip.copy(i * size, 0, size, size).convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                if (icon.pixelColor(x, y) == transparent)
+                    icon.setPixelColor(x, y, QColor(0, 0, 0, 0));
+            }
+        }
+        toolbarIcons_.append(QIcon(QPixmap::fromImage(icon)));
+    }
 }
 
 void MainWindow::newFile()
@@ -670,8 +714,12 @@ void MainWindow::updateStatus(int line, int index)
 
 void MainWindow::about()
 {
-    QMessageBox::about(this, tr("About Notepad11"),
-        tr("<b>Notepad11</b><br>A Qt/QScintilla cross-platform text editor."));
+    QMessageBox box(this);
+    box.setWindowTitle(tr("About Notepad11"));
+    box.setIconPixmap(QPixmap(QStringLiteral(":/logo/logo"))
+                          .scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    box.setText(tr("<b>Notepad11</b><br>A Qt/QScintilla cross-platform text editor."));
+    box.exec();
 }
 
 void MainWindow::updateTitle()
