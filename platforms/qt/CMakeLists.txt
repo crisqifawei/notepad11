@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 
 # ---------------------------------------------------------------------------
 # QScintilla (Qt6)
@@ -54,6 +54,8 @@ set(NOTEPAD11_SOURCES
     src/MainWindow.h
     src/FindReplaceDialog.cpp
     src/FindReplaceDialog.h
+    src/UpdateChecker.cpp
+    src/UpdateChecker.h
 )
 
 if(APPLE)
@@ -89,5 +91,6 @@ else()
     endif()
 endif()
 
+target_compile_definitions(Notepad11 PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_include_directories(Notepad11 PRIVATE ${QSCINTILLA_INCLUDE_DIR})
-target_link_libraries(Notepad11 PRIVATE Qt6::Widgets ${QSCINTILLA_LIBRARY})
+target_link_libraries(Notepad11 PRIVATE Qt6::Widgets Qt6::Network ${QSCINTILLA_LIBRARY})

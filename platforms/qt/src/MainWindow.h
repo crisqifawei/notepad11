@@ -10,6 +10,7 @@
 class QsciScintilla;
 class QTabWidget;
 class QListWidget;
+class UpdateChecker;
 class QListWidgetItem;
 class QDockWidget;
 
@@ -46,6 +47,8 @@ private slots:
     void toggleDarkMode(bool enabled);
     void updateStatus(int line, int index);
     void about();
+    void checkForUpdates();
+    void onUpdateAvailable(const QString &version, const QString &url, const QString &notes);
 
 private:
     void createActions();
@@ -71,6 +74,7 @@ private:
     QListWidget *results_ = nullptr;
     QDockWidget *resultsDock_ = nullptr;
     FindReplaceDialog *findDlg_ = nullptr;
+    UpdateChecker *updater_ = nullptr;
     QHash<QsciScintilla *, TabState> states_;
     QList<QIcon> toolbarIcons_;
     bool dark_ = false;

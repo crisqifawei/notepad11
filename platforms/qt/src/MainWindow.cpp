@@ -1,9 +1,12 @@
 #include "MainWindow.h"
 
+#include "UpdateChecker.h"
+
 #include <QAction>
 #include <QCloseEvent>
 #include <QColor>
 #include <QColorDialog>
+#include <QDesktopServices>
 #include <QDockWidget>
 #include <QFile>
 #include <QFileDialog>
@@ -15,10 +18,13 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPixmap>
+#include <QPushButton>
 #include <QStatusBar>
 #include <QStringConverter>
 #include <QTabWidget>
+#include <QTimer>
 #include <QToolBar>
+#include <QUrl>
 
 #include <Qsci/qsciscintilla.h>
 #include <Qsci/qscilexercpp.h>
@@ -129,6 +135,11 @@ MainWindow::MainWindow(QWidget *parent)
     createMenus();
     createToolBar();
     resize(1100, 760);
+
+    updater_ = new UpdateChecker(this);
+    connect(updater_, &UpdateChecker::updateAvailable, this, &MainWindow::onUpdateAvailable);
+    // 启动后稍作延迟再检查，避免阻塞主窗口显示。
+    QTimer::singleShot(1000, this, &MainWindow::checkForUpdates);
 }
 
 void MainWindow::setupUi()
@@ -320,6 +331,8 @@ void MainWindow::createMenus()
     viewMenu->addAction(darkAct_);
 
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
+    helpMenu->addAction(tr("Check for &Updates..."), this, &MainWindow::checkForUpdates);
+    helpMenu->addSeparator();
     helpMenu->addAction(tr("&About Notepad11"), this, &MainWindow::about);
 }
 
@@ -720,6 +733,26 @@ void MainWindow::about()
                           .scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     box.setText(tr("<b>Notepad11</b><br>A Qt/QScintilla cross-platform text editor."));
     box.exec();
+}
+
+void MainWindow::checkForUpdates()
+{
+    if (updater_)
+        updater_->checkForUpdates();
+}
+
+void MainWindow::onUpdateAvailable(const QString &version, const QString &url, const QString &notes)
+{
+    QMessageBox box(this);
+    box.setWindowTitle(tr("Update Available"));
+    box.setText(tr("<b>Notepad11</b> v%1 is available.").arg(version));
+    if (!notes.isEmpty())
+        box.setInformativeText(notes);
+    QPushButton *download = box.addButton(tr("Download"), QMessageBox::AcceptRole);
+    box.addButton(tr("Later"), QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() == download && !url.isEmpty())
+        QDesktopServices::openUrl(QUrl(url));
 }
 
 void MainWindow::updateTitle()
