@@ -242,11 +242,14 @@ void MainWindow::applyTheme(QsciScintilla *editor)
     if (QsciLexer *lexer = editor->lexer()) {
         lexer->setDefaultColor(fg);
         lexer->setDefaultPaper(bg);
-        if (dark_) {
-            // 暗色主题下把各 style 的深色默认配色提亮，保留色相区分，避免高亮不可见。
-            for (int style = 1; style < 128; ++style) {
-                if (lexer->description(style).isEmpty())
-                    continue;
+        // 学习原生版 src/Styles.c：对每个 lexer style 都显式设置背景色，
+        // 避免某些 style 保留 Scintilla 默认的深色背景（浅色主题下出现黑色块）。
+        for (int style = 0; style < 128; ++style) {
+            if (style != 0 && lexer->description(style).isEmpty())
+                continue;
+            lexer->setPaper(bg, style);
+            if (dark_) {
+                // 暗色主题下把各 style 的深色默认前景提亮，保留色相区分。
                 const QColor c = lexer->defaultColor(style);
                 int h, s, l, a;
                 c.getHsl(&h, &s, &l, &a);
