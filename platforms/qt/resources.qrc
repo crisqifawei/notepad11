@@ -2,17 +2,37 @@
     <qresource prefix="/logo">
         <file alias="logo">assets/logo.ico</file>
     </qresource>
-    <qresource prefix="/icons">
-        <file alias="new.svg">assets/icons/new.svg</file>
-        <file alias="open.svg">assets/icons/open.svg</file>
-        <file alias="save.svg">assets/icons/save.svg</file>
-        <file alias="undo.svg">assets/icons/undo.svg</file>
-        <file alias="redo.svg">assets/icons/redo.svg</file>
-        <file alias="find.svg">assets/icons/find.svg</file>
-    </qresource>
+    <!-- 工具栏图标：键名与原生版 Toolbar2.bmp 的图标索引一致（MainWindow::loadToolbarIcons）。
+         未映射到的索引（15/19/26）原生版也未放按钮。 -->
     <qresource prefix="/toolbar">
-        <file alias="Toolbar2.bmp">assets/Toolbar2.bmp</file>
-        <file alias="Toolbar2Hot.bmp">assets/Toolbar2Hot.bmp</file>
-        <file alias="Toolbar2Disabled.bmp">assets/Toolbar2Disabled.bmp</file>
+        <file alias="new.svg">assets/icons2/new.svg</file>
+        <file alias="open.svg">assets/icons2/open.svg</file>
+        <file alias="browse.svg">assets/icons2/browse.svg</file>
+        <file alias="save.svg">assets/icons2/save.svg</file>
+        <file alias="undo.svg">assets/icons2/undo.svg</file>
+        <file alias="redo.svg">assets/icons2/redo.svg</file>
+        <file alias="cut.svg">assets/icons2/cut.svg</file>
+        <file alias="copy.svg">assets/icons2/copy.svg</file>
+        <file alias="paste.svg">assets/icons2/paste.svg</file>
+        <file alias="find.svg">assets/icons2/find.svg</file>
+        <file alias="replace.svg">assets/icons2/replace.svg</file>
+        <file alias="word_wrap.svg">assets/icons2/word_wrap.svg</file>
+        <file alias="zoom_in.svg">assets/icons2/zoom_in.svg</file>
+        <file alias="zoom_out.svg">assets/icons2/zoom_out.svg</file>
+        <file alias="syntax.svg">assets/icons2/syntax.svg</file>
+        <file alias="exit.svg">assets/icons2/exit.svg</file>
+        <file alias="save_as.svg">assets/icons2/save_as.svg</file>
+        <file alias="save_copy.svg">assets/icons2/save_copy.svg</file>
+        <file alias="print.svg">assets/icons2/print.svg</file>
+        <file alias="favorites.svg">assets/icons2/favorites.svg</file>
+        <file alias="favorites_add.svg">assets/icons2/favorites_add.svg</file>
+        <file alias="fold.svg">assets/icons2/fold.svg</file>
+        <file alias="launch.svg">assets/icons2/launch.svg</file>
+        <file alias="focus.svg">assets/icons2/focus.svg</file>
+        <file alias="recent.svg">assets/icons2/recent.svg</file>
+        <file alias="pin.svg">assets/icons2/pin.svg</file>
+        <file alias="find_in_files.svg">assets/icons2/find_in_files.svg</file>
+        <file alias="zoom_reset.svg">assets/icons2/zoom_reset.svg</file>
+        <file alias="new_window.svg">assets/icons2/new_window.svg</file>
     </qresource>
 </RCC>

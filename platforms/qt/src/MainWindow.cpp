@@ -20,6 +20,7 @@
 #include <QFileInfo>
 #include <QFont>
 #include <QFontDialog>
+#include <QGuiApplication>
 #include <QInputDialog>
 #include <QLabel>
 #include <QKeySequence>
@@ -31,8 +32,11 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPrintDialog>
+#include <QRectF>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QScreen>
+#include <QSvgRenderer>
 #include <QStatusBar>
 #include <QStyle>
 #include <QStyleFactory>
@@ -184,54 +188,6 @@ QString autoLexerNameForPath(const QString &path)
     return QStringLiteral("Plain Text");
 }
 
-QImage loadToolbarStrip(const QString &resource)
-{
-    QFile file(resource);
-    if (!file.open(QIODevice::ReadOnly))
-        return QImage();
-
-    const QByteArray data = file.readAll();
-    if (data.size() < 54)
-        return QImage();
-
-    const auto u16 = [&data](int pos) {
-        return static_cast<quint16>(static_cast<uchar>(data.at(pos))) |
-               (static_cast<quint16>(static_cast<uchar>(data.at(pos + 1))) << 8);
-    };
-    const auto u32 = [&data](int pos) {
-        return static_cast<quint32>(static_cast<uchar>(data.at(pos))) |
-               (static_cast<quint32>(static_cast<uchar>(data.at(pos + 1))) << 8) |
-               (static_cast<quint32>(static_cast<uchar>(data.at(pos + 2))) << 16) |
-               (static_cast<quint32>(static_cast<uchar>(data.at(pos + 3))) << 24);
-    };
-
-    const int offset = static_cast<int>(u32(10));
-    const int headerSize = static_cast<int>(u32(14));
-    const int width = static_cast<int>(u32(18));
-    const int height = qAbs(static_cast<int>(u32(22)));
-    const int bpp = u16(28);
-    const bool topDown = static_cast<int>(u32(22)) < 0;
-
-    if (headerSize == 40 && bpp == 32 && u32(30) == 0 && width > 0 && height > 0 &&
-        offset + width * height * 4 <= data.size()) {
-        QImage image(width, height, QImage::Format_ARGB32);
-        const uchar *bits = reinterpret_cast<const uchar *>(data.constData()) + offset;
-        for (int y = 0; y < height; ++y) {
-            const uchar *src = bits + static_cast<size_t>(topDown ? y : height - 1 - y) * width * 4;
-            QRgb *dst = reinterpret_cast<QRgb *>(image.scanLine(y));
-            for (int x = 0; x < width; ++x) {
-                const uchar b = src[x * 4];
-                const uchar g = src[x * 4 + 1];
-                const uchar r = src[x * 4 + 2];
-                const uchar a = src[x * 4 + 3];
-                dst[x] = qRgba(r, g, b, a);
-            }
-        }
-        return image;
-    }
-    return QImage::fromData(data, "BMP");
-}
-
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -257,7 +213,9 @@ MainWindow::MainWindow(QWidget *parent)
     createStatusBar();
     applyAppTheme();
     applyEditorSettingsToAll();
-    resize(1280, 820);
+    // 工具栏有 39 个位置，1280 的固定宽度在 1366 屏幕上会截掉右侧按钮。
+    const QRect available = QGuiApplication::primaryScreen()->availableGeometry();
+    resize(qMin(1280, available.width() - 80), qMin(820, available.height() - 80));
 
     updater_ = new UpdateChecker(this);
     connect(updater_, &UpdateChecker::updateAvailable, this, &MainWindow::onUpdateAvailable);
@@ -813,28 +771,37 @@ void MainWindow::createStatusBar()
 
 void MainWindow::loadToolbarIcons()
 {
-    // 沿用原生版 Toolbar2.bmp / Hot / Disabled，保证图标与主题一致。
-    struct Strip { int index; const char *path; };
-    const Strip strips[] = {
-        { 0, ":/toolbar/Toolbar2.bmp" },
-        { 1, ":/toolbar/Toolbar2Hot.bmp" },
-        { 2, ":/toolbar/Toolbar2Disabled.bmp" },
+    // 图标按原生版 Toolbar2.bmp 的索引号命名，与 createMenus() 里的 iconIndex 一一对应。
+    // 手绘 SVG 与 logo 同语言（深墨描边 + 笔记本粉），按 24/48 px 渲染覆盖 1x/2x 屏幕。
+    static const struct { int index; const char *name; } kIcons[] = {
+        { 0,  "new" },          { 1,  "open" },         { 2,  "browse" },
+        { 3,  "save" },         { 4,  "undo" },         { 5,  "redo" },
+        { 6,  "cut" },          { 7,  "copy" },         { 8,  "paste" },
+        { 9,  "find" },         { 10, "replace" },      { 11, "word_wrap" },
+        { 12, "zoom_in" },      { 13, "zoom_out" },     { 14, "syntax" },
+        { 16, "exit" },         { 17, "save_as" },      { 18, "save_copy" },
+        { 20, "print" },        { 21, "favorites" },    { 22, "favorites_add" },
+        { 23, "fold" },         { 24, "launch" },       { 25, "focus" },
+        { 27, "recent" },       { 28, "pin" },          { 29, "find_in_files" },
+        { 30, "zoom_reset" },   { 31, "new_window" },
     };
-    constexpr int kSize = 24;
-    for (const Strip &strip : strips) {
-        const QImage image = loadToolbarStrip(QString::fromLatin1(strip.path));
-        if (image.isNull() || image.width() < kSize || image.height() != kSize)
+
+    for (const auto &def : kIcons) {
+        QSvgRenderer renderer(QStringLiteral(":/toolbar/%1.svg").arg(QLatin1String(def.name)));
+        if (!renderer.isValid())
             continue;
-        const int count = image.width() / kSize;
-        for (int i = 0; i < count; ++i) {
-            QPixmap pixmap = QPixmap::fromImage(image.copy(i * kSize, 0, kSize, kSize));
-            QIcon &icon = toolbarIcons_[i];
-            switch (strip.index) {
-            case 0: icon.addPixmap(pixmap, QIcon::Normal, QIcon::Off); break;
-            case 1: icon.addPixmap(pixmap, QIcon::Active, QIcon::Off); break;
-            case 2: icon.addPixmap(pixmap, QIcon::Disabled, QIcon::Off); break;
-            }
+
+        QIcon icon;
+        for (int size : { 24, 48 }) {
+            QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+            renderer.render(&painter, QRectF(0, 0, size, size));
+            painter.end();
+            icon.addPixmap(QPixmap::fromImage(image));
         }
+        toolbarIcons_.insert(def.index, icon);
     }
 }
 
