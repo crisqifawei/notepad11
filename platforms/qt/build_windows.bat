@@ -97,6 +97,11 @@ if "%QSCI_DLL%"=="" (
     copy /y "%QSCI_DLL%" "%EXE_DIR%"
 )
 
+REM windeployqt 不复制 MinGW 运行库; MSYS2 构建时手动补齐.
+for %%R in (libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll) do (
+    if exist "%QTDIR%\bin\%%R" copy /y "%QTDIR%\bin\%%R" "%EXE_DIR%" >nul
+)
+
 :done
 echo.
 echo ============================================

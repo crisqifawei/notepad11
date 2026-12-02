@@ -10,4 +10,9 @@
         <file alias="redo.svg">assets/icons/redo.svg</file>
         <file alias="find.svg">assets/icons/find.svg</file>
     </qresource>
+    <qresource prefix="/toolbar">
+        <file alias="Toolbar2.bmp">assets/Toolbar2.bmp</file>
+        <file alias="Toolbar2Hot.bmp">assets/Toolbar2Hot.bmp</file>
+        <file alias="Toolbar2Disabled.bmp">assets/Toolbar2Disabled.bmp</file>
+    </qresource>
 </RCC>

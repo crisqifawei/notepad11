@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg PrintSupport)
 
 # ---------------------------------------------------------------------------
 # QScintilla (Qt6)
@@ -54,6 +54,8 @@ set(NOTEPAD11_SOURCES
     src/MainWindow.h
     src/FindReplaceDialog.cpp
     src/FindReplaceDialog.h
+    src/TextOps.cpp
+    src/TextOps.h
     src/UpdateChecker.cpp
     src/UpdateChecker.h
 )
@@ -95,4 +97,15 @@ endif()
 
 target_compile_definitions(Notepad11 PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_include_directories(Notepad11 PRIVATE ${QSCINTILLA_INCLUDE_DIR})
-target_link_libraries(Notepad11 PRIVATE Qt6::Widgets Qt6::Network Qt6::Svg ${QSCINTILLA_LIBRARY})
+target_link_libraries(Notepad11 PRIVATE Qt6::Widgets Qt6::Network Qt6::Svg Qt6::PrintSupport ${QSCINTILLA_LIBRARY})
+
+# Unit tests for the UI-independent text/encoding helpers (src/TextOps.*).
+option(NOTEPAD11_BUILD_TESTS "Build Notepad11 Qt unit tests" OFF)
+if(NOTEPAD11_BUILD_TESTS)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    enable_testing()
+    qt_add_executable(TextOpsTest tests/TextOpsTest.cpp src/TextOps.cpp src/TextOps.h)
+    target_include_directories(TextOpsTest PRIVATE src)
+    target_link_libraries(TextOpsTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME TextOpsTest COMMAND TextOpsTest)
+endif()
