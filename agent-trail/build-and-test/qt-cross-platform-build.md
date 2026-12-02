@@ -33,13 +33,17 @@ Evidence: a launch crash report (`Termination Reason: Namespace CODESIGNING, Cod
 
 ## Toolbar icons and layout
 
-The Qt app uses the native raster strips `assets/Toolbar2.bmp`, `Toolbar2Hot.bmp`, and `Toolbar2Disabled.bmp` (embedded via `platforms/qt/resources.qrc`), not the SVGs in `assets/icons/`; the SVG files remain unused. `MainWindow::loadToolbarIcons()` parses each 24 px strip manually (`loadToolbarStrip()`, `platforms/qt/src/MainWindow.cpp:187`) because the 32-bit DIB carries real alpha, and registers normal/active/disabled variants in `toolbarIcons_`. Keep the toolbar order aligned with the native `s_tbbMainWnd` front 39 entries (`src/Notepad11.c:243-292`); the Qt mirror is `buttons[]` at `platforms/qt/src/MainWindow.cpp:778`. Evidence: `platforms/qt/resources.qrc:14-16`, the manual BGRA parser, and a successful rebuild plus packaged startup smoke test (verified at commit `a2ab827` with local changes).
+The Qt app embeds the hand-drawn SVG toolbar icons from `assets/icons2/` through `platforms/qt/resources.qrc`. `MainWindow::loadToolbarIcons()` loads each resource with `QSvgRenderer` and adds 24 px and 48 px pixmaps to the corresponding `QIcon`, so normal and high-DPI displays do not depend on stretching a single raster strip. Keep icon indices aligned with the native `s_tbbMainWnd` front 39 entries (`src/Notepad11.c:243-292`); the Qt mirror is `buttons[]` at `platforms/qt/src/MainWindow.cpp:735-740`, while the resource/index table is `kIcons[]` at `platforms/qt/src/MainWindow.cpp:776-787`. Evidence: `platforms/qt/resources.qrc`, `platforms/qt/src/MainWindow.cpp:772-805`, a successful Qt rebuild, `TextOpsTest` passing, and a 150% DPI startup screenshot (verified at commit `9a076dd`).
 
-When judging SVG icons, do not use ImageMagick: without librsvg its default renderer is the internal `MSVG`, which silently drops `stroke` on paths (the `new.svg` teal outline disappeared from the output). Render with `QSvgRenderer` (the same renderer the app previously used) or a librsvg-based tool instead.
+When judging SVG icons, do not use ImageMagick: without librsvg its default renderer is the internal `MSVG`, which silently drops `stroke` on paths. Render with `QSvgRenderer` (the same renderer used by the app) or a librsvg-based tool instead.
 
 ## Releasing and versioning
 
 Every release must bump the version: edit `platforms/qt/CMakeLists.txt` `project(Notepad11 VERSION ...)` to the next patch (e.g. `7.26.2` → `7.26.3`), rebuild via `package.sh`, then update the live `notepad-latest.json`, `notepad.html` (version / filename / SHA256 / changelog) and the `download.php` `$allowed` whitelist. Never re-package a release without bumping the version, or existing users won't be prompted to update.
+
+For a Qt Windows installer release, bump `platforms/qt/CMakeLists.txt:2` and `Bin/setup.iss:3,13` together: the CMake project version, Inno Setup `AppVersion`, and `OutputBaseFilename` are separate hardcoded values. Rebuild, deploy the Qt runtime, and compile the installer only after all three values identify the same release. Evidence: the version declarations in those files and the current release procedure; the checked-in files were still `7.26.3` when the icon changes were packaged locally.
+
+An overwrite-style Windows upgrade depends on the fixed `AppId` and `UsePreviousAppDir=yes` in `Bin/setup.iss:4-6` to identify and reuse the existing installation, while `CloseApplications=force` at line 7 closes a running Notepad11 before files are replaced. Keep these settings when changing the installer version; otherwise an upgrade can install beside the previous copy or fail to replace the executable. Evidence: `Bin/setup.iss:4-9` and a successful local Inno Setup compile.
 
 Release traps:
 
