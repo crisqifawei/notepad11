@@ -47,6 +47,8 @@ For a Qt Windows installer release, bump `platforms/qt/CMakeLists.txt:2` and `pl
 
 An overwrite-style Windows upgrade depends on the fixed `AppId` and `UsePreviousAppDir=yes` in `platforms/qt/setup.iss:10,17` to identify and reuse the existing installation, while `CloseApplications=force` at line 18 closes a running Notepad11 before files are replaced. Keep these settings when changing the installer version; otherwise an upgrade can install beside the previous copy or fail to replace the executable. Evidence: `platforms/qt/setup.iss:10-18` and a successful local Inno Setup compile.
 
+Windows shell integration lives only in the installer, not the portable zip. `platforms/qt/setup.iss` `[Registry]` adds an `Edit with Notepad11` item for all files under `HKCR\*\shell\Notepad11` (label at line 51, `Icon` at 52, `command` at 53), with `uninsdeletekey` on the top key so uninstall removes the whole tree, and `ChangesAssociations=yes` (line 29) refreshes the shell. The Qt app already opens files passed as command-line args and via `QFileOpenEvent` (`platforms/qt/src/main.cpp`), so no handler change is needed — this is the Windows counterpart of the macOS Finder Open With association. Evidence: `platforms/qt/setup.iss:49-53` and a successful install/uninstall cycle on 2026-12-03.
+
 Release traps:
 
 - `cmake --build` alone re-links the binary against Homebrew's Qt absolute paths (`/opt/homebrew/opt/qt/lib/...`), undoing `macdeployqt`'s `@rpath` rewrite; the app then loads two Qt copies and crashes (`exit 134`, cocoa plugin init failure). Always re-run `package.sh` (`macdeployqt` + `codesign`) for a distributable app.
