@@ -8,11 +8,11 @@ Dependencies (Homebrew): `qt` (Qt6), `qscintilla2` (Qt6 binding), CMake, Xcode c
 
 ## Windows MSYS2 build
 
-MSYS2 installs the QScintilla Qt6 header under `include/qt6/Qsci/`, but `platforms/qt/CMakeLists.txt` `find_path(QSCINTILLA_INCLUDE_DIR ...)` only searches `include/`. Configure an MSYS2 build with `-DQSCINTILLA_INCLUDE_DIR=<prefix>/include/qt6` (and the `mingw-w64-x86_64-qscintilla-qt6` package); otherwise CMake reports that QScintilla was not found. Verified at commit `a2ab827` by a successful configure/build with that override.
+Use the **ucrt64** MSYS2 environment, not `mingw64`: the `mingw64` repo no longer ships Qt6 or QScintilla (`mingw-w64-x86_64-qt6-base` and `mingw-w64-x86_64-qscintilla-qt6` are gone), while `ucrt64` provides `mingw-w64-ucrt-x86_64-qt6-base`, `-qt6-svg`, and `-qscintilla-qt6`. MSYS2 installs the QScintilla Qt6 header under `include/qt6/Qsci/`, but `platforms/qt/CMakeLists.txt` `find_path(QSCINTILLA_INCLUDE_DIR ...)` only searches `include/`, so configure with `-DQSCINTILLA_INCLUDE_DIR=<prefix>/include/qt6` (and `-DQSCINTILLA_LIBRARY=<prefix>/lib/libqscintilla2_qt6.dll.a`); otherwise CMake reports that QScintilla was not found. Evidence: `pacman -Ss qscintilla` and `pacman -Ss mingw-w64-x86_64-qt6-base` return no `mingw64` entries, and a successful ucrt64 configure/build on 2026-12-02.
 
 QScintilla's Qt6 DLL also imports `Qt6PrintSupport.dll` (`QPrinter::newPage`) and the MinGW runtime. Link `Qt6::PrintSupport` in `platforms/qt/CMakeLists.txt` so `windeployqt` deploys it, and copy `libgcc_s_seh-1.dll`, `libstdc++-6.dll`, and `libwinpthread-1.dll` from the MSYS2 prefix; `build_windows.bat` now does the latter. Without these the executable launches with a missing-entry-point dialog for `_ZN8QPrinter7newPageEv`. Evidence: the error dialog, `objdump -p qscintilla2_qt6.dll` import table, and a successful rebuild plus Inno Setup compile after adding PrintSupport and the runtime DLLs (inspected at commit `a2ab827` with local changes).
 
-On Windows, put both `/c/msys64/mingw64/bin` and `/c/msys64/usr/bin` on `PATH` before configuring: without the latter CMake detects Ninja as version `()` and the generate step fails. Evidence: the generation error followed by a successful configure with both directories on `PATH` (verified at commit `a2ab827` with local changes).
+On Windows, put both `/c/msys64/ucrt64/bin` and `/c/msys64/usr/bin` on `PATH` before configuring: without the latter CMake detects Ninja as version `()` and the generate step fails. Evidence: the generation error followed by a successful configure with both directories on `PATH` (verified at commit `a2ab827` with local changes).
 
 ## Qt startup traps
 
