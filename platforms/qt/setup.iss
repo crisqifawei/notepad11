@@ -2,7 +2,7 @@
 ; Build prerequisites: compiled Qt build under platforms\qt\build (exe + DLLs + plugin dirs)
 
 #define MyAppName "Notepad11"
-#define MyAppVersion "7.26.4"
+#define MyAppVersion "7.26.5"
 #define MyAppPublisher "Notepad11"
 #define MyAppExeName "Notepad11.exe"
 
