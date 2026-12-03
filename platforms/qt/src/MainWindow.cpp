@@ -676,6 +676,9 @@ void MainWindow::createMenus()
     darkAct_ = makeToggle(toolsMenu, tr("&Dark Mode"), QKeySequence(), &dark_);
     connect(darkAct_, &QAction::toggled, this, [this](bool on) {
         dark_ = on;
+        loadToolbarIcons();
+        for (auto it = toolbarActions_.constBegin(); it != toolbarActions_.constEnd(); ++it)
+            it.value()->setIcon(toolbarIcons_.value(it.key()));
         applyAppTheme();
         applyEditorSettingsToAll();
         saveSettings();
@@ -688,7 +691,9 @@ void MainWindow::createMenus()
     });
     toolsMenu->addSeparator();
     makeAction(toolsMenu, tr("Check Website for &Update"), QKeySequence(), [this] { checkForUpdates(); });
-    makeAction(toolsMenu, tr("&About..."), QKeySequence(Qt::SHIFT | Qt::Key_F1), [this] { about(); });
+
+    QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
+    makeAction(helpMenu, tr("&About..."), QKeySequence(Qt::SHIFT | Qt::Key_F1), [this] { about(); });
 }
 
 QAction *MainWindow::makeAction(QMenu *menu, const QString &text, const QKeySequence &shortcut,
@@ -786,8 +791,43 @@ void MainWindow::loadToolbarIcons()
         { 30, "zoom_reset" },   { 31, "new_window" },
     };
 
+    // 深色主题下，SVG 的深色描边会与深色工具栏同色、白色填充刺眼，渲染前做一次颜色替换。
+    static const struct { const char *from; const char *to; } kDarkColors[] = {
+        {"#2b2b2b", "#e6e6e6"}, {"#2f3441", "#e6e6e6"},
+        {"#ffffff", "#2b2b2b"}, {"#fffafc", "#2b2b2b"}, {"#fff2f6", "#2b2b2b"},
+        {"#eef2f8", "#2b2b2b"}, {"#f3f5fa", "#2b2b2b"}, {"#e8ebf0", "#2b2b2b"},
+        {"#ffd6e4", "#33222b"}, {"#fdeef3", "#33222b"}, {"#f2d9e3", "#33222b"},
+        {"#fff2cc", "#332b1a"}, {"#ffe0b0", "#3a2a1a"}, {"#dceeff", "#1f2a3a"},
+        {"#eef0ff", "#24243a"},
+        {"#e6e9ef", "#3a3a3a"}, {"#c9ced6", "#4a4f58"}, {"#9a9a9a", "#6b6b6b"},
+        {"#9aa3b2", "#6b7280"},
+        {"#ff4f8b", "#ff6b9d"}, {"#e0346b", "#ff5c8a"}, {"#ff8fb2", "#ff9fc0"},
+        {"#3a86ff", "#6ba6ff"}, {"#5b5fe0", "#7b7fe8"}, {"#4a4ed0", "#6a6ee0"},
+        {"#a8760a", "#c99a3a"},
+    };
+    const int darkColorCount = int(sizeof(kDarkColors) / sizeof(kDarkColors[0]));
+
     for (const auto &def : kIcons) {
-        QSvgRenderer renderer(QStringLiteral(":/toolbar/%1.svg").arg(QLatin1String(def.name)));
+        QFile file(QStringLiteral(":/toolbar/%1.svg").arg(QLatin1String(def.name)));
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        QByteArray svg = file.readAll();
+
+        if (dark_) {
+            QString text = QString::fromUtf8(svg);
+            // 两阶段替换：先换成唯一占位符，再换成目标色，避免映射链式覆盖。
+            QStringList tokens;
+            for (int i = 0; i < darkColorCount; ++i) {
+                const QString token = QStringLiteral("@@NP11%1@@").arg(i);
+                tokens << token;
+                text.replace(QLatin1String(kDarkColors[i].from), token);
+            }
+            for (int i = 0; i < tokens.size(); ++i)
+                text.replace(tokens[i], QLatin1String(kDarkColors[i].to));
+            svg = text.toUtf8();
+        }
+
+        QSvgRenderer renderer(svg);
         if (!renderer.isValid())
             continue;
 
@@ -1950,7 +1990,8 @@ void MainWindow::about()
     box.setWindowTitle(tr("About Notepad11"));
     box.setIconPixmap(QPixmap(QStringLiteral(":/logo/logo"))
                           .scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    box.setText(tr("<b>Notepad11</b><br>A Qt/QScintilla cross-platform text editor."));
+    box.setText(tr("<b>Notepad11</b> v%1<br>A Qt/QScintilla cross-platform text editor.")
+                    .arg(QStringLiteral(APP_VERSION)));
     box.exec();
 }
 
