@@ -26,6 +26,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -44,6 +45,12 @@ Source: "build\styles\*"; DestDir: "{app}\styles"; Flags: ignoreversion recurses
 Source: "build\tls\*"; DestDir: "{app}\tls"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "build\networkinformation\*"; DestDir: "{app}\networkinformation"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "build\generic\*"; DestDir: "{app}\generic"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Registry]
+; 所有文件的右键菜单 "Edit with Notepad11"（*\shell）；顶层键加 uninsdeletekey 以便卸载时删除整棵键树
+Root: HKCR; Subkey: "*\shell\Notepad11"; ValueType: string; ValueName: ""; ValueData: "Edit with Notepad11"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "*\shell\Notepad11"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#MyAppExeName},0"
+Root: HKCR; Subkey: "*\shell\Notepad11\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
