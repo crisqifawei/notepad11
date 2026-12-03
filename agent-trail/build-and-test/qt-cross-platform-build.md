@@ -53,3 +53,13 @@ Release traps:
 
 - `cmake --build` alone re-links the binary against Homebrew's Qt absolute paths (`/opt/homebrew/opt/qt/lib/...`), undoing `macdeployqt`'s `@rpath` rewrite; the app then loads two Qt copies and crashes (`exit 134`, cocoa plugin init failure). Always re-run `package.sh` (`macdeployqt` + `codesign`) for a distributable app.
 - `download.php` has a hardcoded `$allowed` filename whitelist; add each new dmg filename there or the download link 404s.
+
+## Universal macOS build (Intel + Apple Silicon)
+
+To ship one `.dmg` that runs on both Intel and Apple Silicon, build against Qt's official universal binaries, not Homebrew. Homebrew on this arm64 Mac ships only arm64 Qt, and its x86_64 Qt has no bottle (Tier 3 on macOS 14) and needs a full Xcode install to source-build `qtwebengine`. The sibling `qtSerial` repo keeps the universal Qt 6.8.2 SDK under `.qt-tools/Qt/6.8.2/macos` (its `qmake` and frameworks are `x86_64 arm64` fat binaries), fetched with `aqtinstall` (`aqt install-qt mac desktop 6.8.2 clang_64`; Qt's `clang_64` macOS archive is already `X86_64-ARM64`).
+
+Steps: build universal QScintilla from source (`qmake qscintilla.pro CONFIG+=release QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"` using the universal Qt's `qmake`, then `make`), then configure Notepad11 with `-DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"` and explicit `-DQSCINTILLA_INCLUDE_DIR=<QScintilla_src>/src` / `-DQSCINTILLA_LIBRARY=<QScintilla_src>/src/libqscintilla2_qt6.dylib` (the source tree has `Qsci/` at the top and the dylib at `src/`, not the `include/`/`lib/` suffixes that `CMakeLists.txt`'s `find_path`/`find_library` search). Package with the universal Qt's `macdeployqt`, then `codesign --force --deep --sign -` and `hdiutil`. Evidence: `/tmp/Notepad11-7.26.5-macOS-universal.dmg` (app, QtCore, and `libqscintilla2_qt6.15.dylib` are all `x86_64 arm64`), launched successfully on arm64.
+
+## Ubuntu/Linux build (pending)
+
+The Linux build needs a Linux environment; macOS has none natively. `qtSerial` produced its `UartDebugAssistant-1.0.2-ubuntu-x86_64.tar.gz` (an ELF x86-64 binary) on this Mac via a container, but that tooling is no longer installed (no Docker, no Colima). Reinstalling Colima via Homebrew stalls because its `go` dependency's formula downloads from `raw.githubusercontent.com`, which is unreachable from this network; the tsinghua `homebrew-bottles` mirror serves colima's bottle but not the `go.rb` formula source. Deferred until a Docker/Colima install or a Linux machine is available.
