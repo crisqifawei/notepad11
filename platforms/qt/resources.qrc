@@ -35,4 +35,7 @@
         <file alias="zoom_reset.svg">assets/icons2/zoom_reset.svg</file>
         <file alias="new_window.svg">assets/icons2/new_window.svg</file>
     </qresource>
+    <qresource prefix="/i18n">
+        <file alias="Notepad11_zh_CN.qm">translations/Notepad11_zh_CN.qm</file>
+    </qresource>
 </RCC>

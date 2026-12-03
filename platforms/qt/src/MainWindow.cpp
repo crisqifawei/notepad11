@@ -44,6 +44,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
+#include <QTranslator>
 #include <QUrl>
 #include <QUuid>
 
@@ -206,6 +207,9 @@ MainWindow::MainWindow(QWidget *parent)
     defaultStyleName_ = qApp->style()->objectName();
 
     loadSettings();
+    // 加载界面语言（默认中文），需在 createMenus 之前，让 tr() 直接用目标语言。
+    setLanguage(QSettings(QStringLiteral("Notepad11"), QStringLiteral("Notepad11"))
+                    .value(QStringLiteral("language"), QStringLiteral("zh_CN")).toString());
     setupUi();
     loadToolbarIcons();
     createMenus();
@@ -694,6 +698,70 @@ void MainWindow::createMenus()
 
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
     makeAction(helpMenu, tr("&About..."), QKeySequence(Qt::SHIFT | Qt::Key_F1), [this] { about(); });
+
+    // 语言切换（中文 / English）
+    QMenu *languageMenu = menuBar()->addMenu(tr("&Language"));
+    QActionGroup *langGroup = new QActionGroup(this);
+    langGroup->setExclusive(true);
+    const QString currentLang = translator_ ? QStringLiteral("zh_CN") : QStringLiteral("en");
+    const struct { QString id; QString label; } langs[] = {
+        { QStringLiteral("zh_CN"), QStringLiteral("中文") },
+        { QStringLiteral("en"), QStringLiteral("English") },
+    };
+    for (const auto &l : langs) {
+        QAction *a = languageMenu->addAction(l.label);
+        a->setCheckable(true);
+        a->setActionGroup(langGroup);
+        a->setChecked(l.id == currentLang);
+        connect(a, &QAction::triggered, this, [this, l] { setLanguage(l.id); });
+    }
+}
+
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange)
+        retranslateUi();
+}
+
+void MainWindow::retranslateUi()
+{
+    // 构造函数早期（UI 尚未构建完）触发的 LanguageChange 直接忽略。
+    if (!toolbar_ || !tabs_)
+        return;
+
+    // 1. 移除旧工具栏（其 action 随后随菜单一起删除）
+    removeToolBar(toolbar_);
+    delete toolbar_;
+    toolbar_ = nullptr;
+    // 2. 清空菜单（删除旧 action），重建以重新填充 toolbarActions_
+    menuBar()->clear();
+    createMenus();
+    // 3. 重建工具栏、更新搜索结果面板标题
+    createToolBar();
+    if (resultsDock_)
+        resultsDock_->setWindowTitle(tr("Search Results"));
+    // 4. 刷新标题、标签页与状态栏
+    updateTitle();
+    refreshStatus();
+}
+
+void MainWindow::setLanguage(const QString &lang)
+{
+    if (translator_) {
+        qApp->removeTranslator(translator_);
+        delete translator_;
+        translator_ = nullptr;
+    }
+    auto *t = new QTranslator(this);
+    if (lang == QStringLiteral("zh_CN") && t->load(QStringLiteral(":/i18n/Notepad11_zh_CN"))) {
+        qApp->installTranslator(t);
+        translator_ = t;
+    } else {
+        delete t;
+    }
+    QSettings s(QStringLiteral("Notepad11"), QStringLiteral("Notepad11"));
+    s.setValue(QStringLiteral("language"), lang);
 }
 
 QAction *MainWindow::makeAction(QMenu *menu, const QString &text, const QKeySequence &shortcut,

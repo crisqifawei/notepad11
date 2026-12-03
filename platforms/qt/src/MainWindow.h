@@ -22,6 +22,7 @@ class QTabWidget;
 class QListWidget;
 class QTimer;
 class QToolBar;
+class QTranslator;
 class UpdateChecker;
 class QListWidgetItem;
 class QDockWidget;
@@ -68,6 +69,7 @@ protected:
     void closeEvent(QCloseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
+    void changeEvent(QEvent *event) override;
     bool eventFilter(QObject *obj, QEvent *event) override;
 
 private slots:
@@ -98,6 +100,8 @@ private slots:
 
 private:
     void createMenus();
+    void retranslateUi();
+    void setLanguage(const QString &lang);
     void createToolBar();
     void createStatusBar();
     void loadToolbarIcons();
@@ -158,6 +162,7 @@ private:
     QDockWidget *resultsDock_ = nullptr;
     FindReplaceDialog *findDlg_ = nullptr;
     UpdateChecker *updater_ = nullptr;
+    QTranslator *translator_ = nullptr;
     QToolBar *toolbar_ = nullptr;
     QHash<QsciScintilla *, TabState> states_;
     QHash<int, QIcon> toolbarIcons_;
