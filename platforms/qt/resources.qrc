@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/logo">
         <file alias="logo">assets/logo.ico</file>
+        <file alias="logo_png">assets/logo.png</file>
     </qresource>
     <!-- 工具栏图标：键名与原生版 Toolbar2.bmp 的图标索引一致（MainWindow::loadToolbarIcons）。
          未映射到的索引（15/19/26）原生版也未放按钮。 -->

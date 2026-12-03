@@ -845,7 +845,7 @@ void MainWindow::createStatusBar()
 void MainWindow::loadToolbarIcons()
 {
     // 图标按原生版 Toolbar2.bmp 的索引号命名，与 createMenus() 里的 iconIndex 一一对应。
-    // 手绘 SVG 与 logo 同语言（深墨描边 + 笔记本粉），按 24/48 px 渲染覆盖 1x/2x 屏幕。
+    // 简约线框 SVG（单色深灰描边），按 24/48 px 渲染覆盖 1x/2x 屏幕。
     static const struct { int index; const char *name; } kIcons[] = {
         { 0,  "new" },          { 1,  "open" },         { 2,  "browse" },
         { 3,  "save" },         { 4,  "undo" },         { 5,  "redo" },
@@ -859,19 +859,13 @@ void MainWindow::loadToolbarIcons()
         { 30, "zoom_reset" },   { 31, "new_window" },
     };
 
-    // 深色主题下，SVG 的深色描边会与深色工具栏同色、白色填充刺眼，渲染前做一次颜色替换。
+    // 深色主题下，淡粉底会刺眼、灰色描边会与深色工具栏同色，渲染前做一次颜色替换。
     static const struct { const char *from; const char *to; } kDarkColors[] = {
-        {"#2b2b2b", "#e6e6e6"}, {"#2f3441", "#e6e6e6"},
-        {"#ffffff", "#2b2b2b"}, {"#fffafc", "#2b2b2b"}, {"#fff2f6", "#2b2b2b"},
-        {"#eef2f8", "#2b2b2b"}, {"#f3f5fa", "#2b2b2b"}, {"#e8ebf0", "#2b2b2b"},
-        {"#ffd6e4", "#33222b"}, {"#fdeef3", "#33222b"}, {"#f2d9e3", "#33222b"},
-        {"#fff2cc", "#332b1a"}, {"#ffe0b0", "#3a2a1a"}, {"#dceeff", "#1f2a3a"},
-        {"#eef0ff", "#24243a"},
-        {"#e6e9ef", "#3a3a3a"}, {"#c9ced6", "#4a4f58"}, {"#9a9a9a", "#6b6b6b"},
-        {"#9aa3b2", "#6b7280"},
-        {"#ff4f8b", "#ff6b9d"}, {"#e0346b", "#ff5c8a"}, {"#ff8fb2", "#ff9fc0"},
-        {"#3a86ff", "#6ba6ff"}, {"#5b5fe0", "#7b7fe8"}, {"#4a4ed0", "#6a6ee0"},
-        {"#a8760a", "#c99a3a"},
+        {"#fff7fa", "#4a4448"},
+        {"#ffffff", "#2b2b2b"}, {"#fafafa", "#2b2b2b"},
+        {"#f0f0f0", "#3a3a3a"}, {"#f3f5fa", "#3a3a3a"}, {"#eef2f8", "#3a3a3a"}, {"#e8ebf0", "#3a3a3a"},
+        {"#e0e0e0", "#4a4a4a"}, {"#e2e2e2", "#4a4a4a"},
+        {"#7a7a7a", "#b5b5b5"},
     };
     const int darkColorCount = int(sizeof(kDarkColors) / sizeof(kDarkColors[0]));
 
@@ -1955,12 +1949,16 @@ void MainWindow::showDocumentStatistics()
         ++words;
     }
     const int chars = static_cast<int>(editor->SendScintilla(QsciScintillaBase::SCI_COUNTCHARACTERS));
-    QMessageBox::information(this, tr("Document Statistics"),
-                             tr("Lines: %1\nCharacters: %2\nWords: %3\nBytes (UTF-8): %4")
-                                 .arg(editor->lines())
-                                 .arg(chars)
-                                 .arg(words)
-                                 .arg(text.toUtf8().size()));
+    QMessageBox box(this);
+    box.setWindowTitle(tr("Document Statistics"));
+    box.setIconPixmap(QPixmap(QStringLiteral(":/logo/logo_png"))
+                          .scaled(48, 48, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    box.setText(tr("Lines: %1\nCharacters: %2\nWords: %3\nBytes (UTF-8): %4")
+                    .arg(editor->lines())
+                    .arg(chars)
+                    .arg(words)
+                    .arg(text.toUtf8().size()));
+    box.exec();
 }
 
 void MainWindow::openContainingFolder()
@@ -2056,7 +2054,7 @@ void MainWindow::about()
 {
     QMessageBox box(this);
     box.setWindowTitle(tr("About Notepad11"));
-    box.setIconPixmap(QPixmap(QStringLiteral(":/logo/logo"))
+    box.setIconPixmap(QPixmap(QStringLiteral(":/logo/logo_png"))
                           .scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     box.setText(tr("<b>Notepad11</b> v%1<br>A Qt/QScintilla cross-platform text editor.")
                     .arg(QStringLiteral(APP_VERSION)));

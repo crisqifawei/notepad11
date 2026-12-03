@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <g stroke="#2b2b2b" stroke-width="1.4" stroke-linejoin="round">
-    <path d="M2.2 2.4h12.4l2.6 2.6v12.2H2.2z" fill="#5b5fe0"/>
+  <rect x="2" y="2" width="20" height="20" rx="4.5" fill="#fff7fa" stroke="#fff7fa" stroke-width="1"/>
+  <g stroke="#7a7a7a" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M2.2 2.4h12.4l2.6 2.6v12.2H2.2z" fill="#7a7a7a"/>
     <path d="M5.4 2.4h8v5.4h-8z" fill="#ffffff"/>
-    <path d="M7.2 3.8h4.2v2.8H7.2z" fill="#c9ced6" stroke-width="1"/>
-    <path d="M4.8 10.2h9.4v4.4H4.8z" fill="#ff4f8b"/>
+    <path d="M7.2 3.8h4.2v2.8H7.2z" fill="#7a7a7a" stroke-width="1"/>
+    <path d="M4.8 10.2h9.4v4.4H4.8z" fill="#7a7a7a"/>
   </g>
-  <g stroke="#2b2b2b" stroke-width="1.4" stroke-linejoin="round">
-    <path d="M12.6 21.4l.5-3 7-7 2.5 2.5-7 7z" fill="#ffd24a"/>
+  <g stroke="#7a7a7a" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M12.6 21.4l.5-3 7-7 2.5 2.5-7 7z" fill="#e0e0e0"/>
     <path d="M20.1 11.4l2.5 2.5" fill="none"/>
-    <path d="M13.6 17.9l2.5 2.5" fill="none" stroke="#c08a10" stroke-width="1"/>
+    <path d="M13.6 17.9l2.5 2.5" fill="none" stroke="#7a7a7a" stroke-width="1"/>
   </g>
 </svg>
