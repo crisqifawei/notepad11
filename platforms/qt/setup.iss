@@ -34,6 +34,45 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[Code]
+function RemoveLegacyUninstaller(const FileName: String): Boolean;
+var
+  OldUninstaller: String;
+  ResultCode: Integer;
+begin
+  OldUninstaller := AddBackslash(ExpandConstant('{userpf}\{#MyAppName}')) + FileName;
+  Result := True;
+  if FileExists(OldUninstaller) then
+    Result := Exec(OldUninstaller, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  OldInstallDir: String;
+begin
+  Result := '';
+  OldInstallDir := ExpandConstant('{userpf}\{#MyAppName}');
+
+  { Remove legacy per-user installations before installing into Program Files.
+    Their old AppId differs from this installer, so Inno Setup cannot upgrade
+    them automatically. Run both possible legacy uninstallers because repeated
+    old installs can leave unins000.exe and unins001.exe side by side. }
+  if not RemoveLegacyUninstaller('unins001.exe') then
+  begin
+    Result := 'Could not remove the previous per-user installation.';
+    Exit;
+  end;
+  if not RemoveLegacyUninstaller('unins000.exe') then
+  begin
+    Result := 'Could not remove the previous per-user installation.';
+    Exit;
+  end;
+
+  if FileExists(AddBackslash(OldInstallDir) + '{#MyAppExeName}') then
+    Result := 'The previous per-user installation is still present. Close Notepad11 and run the installer again.';
+end;
+
 [Files]
 Source: "build\Notepad11.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\Notepad11.exe.manifest"; DestDir: "{app}"; Flags: ignoreversion

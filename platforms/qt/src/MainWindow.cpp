@@ -223,7 +223,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     updater_ = new UpdateChecker(this);
     connect(updater_, &UpdateChecker::updateAvailable, this, &MainWindow::onUpdateAvailable);
-    QTimer::singleShot(1000, this, &MainWindow::checkForUpdates);
+    // 不在启动时自动检查或提示下载更新，仅响应用户从菜单发起的检查。
 }
 
 void MainWindow::loadSettings()
