@@ -22,6 +22,7 @@ class QTabWidget;
 class QListWidget;
 class QTimer;
 class QToolBar;
+class QToolButton;
 class QTranslator;
 class UpdateChecker;
 class QListWidgetItem;
@@ -164,6 +165,7 @@ private:
     UpdateChecker *updater_ = nullptr;
     QTranslator *translator_ = nullptr;
     QToolBar *toolbar_ = nullptr;
+    QToolButton *syntaxToolButton_ = nullptr;
     QHash<QsciScintilla *, TabState> states_;
     QHash<int, QIcon> toolbarIcons_;
     QHash<int, QAction *> toolbarActions_;

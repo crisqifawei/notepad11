@@ -44,6 +44,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
+#include <QToolButton>
 #include <QTranslator>
 #include <QUrl>
 #include <QUuid>
@@ -656,8 +657,8 @@ void MainWindow::createMenus()
 
     syntaxMenu_ = menuBar()->addMenu(tr("&Syntax"));
     connect(syntaxMenu_, &QMenu::aboutToShow, this, &MainWindow::rebuildSyntaxMenu);
-    toolbarActions_.insert(14, syntaxMenu_->menuAction());
-    syntaxMenu_->menuAction()->setIcon(toolbarIcons_.value(14));
+    // 菜单栏标题只显示文字；工具栏按钮在 createToolBar() 中单独创建。
+    syntaxMenu_->menuAction()->setIcon(QIcon());
 
     QMenu *toolsMenu = menuBar()->addMenu(tr("&Special Tools"));
     makeAction(toolsMenu, tr("&Open Containing Folder"), QKeySequence(), [this] { openContainingFolder(); });
@@ -683,6 +684,9 @@ void MainWindow::createMenus()
         loadToolbarIcons();
         for (auto it = toolbarActions_.constBegin(); it != toolbarActions_.constEnd(); ++it)
             it.value()->setIcon(toolbarIcons_.value(it.key()));
+        syntaxMenu_->menuAction()->setIcon(QIcon());
+        if (syntaxToolButton_)
+            syntaxToolButton_->setIcon(toolbarIcons_.value(14));
         applyAppTheme();
         applyEditorSettingsToAll();
         saveSettings();
@@ -816,6 +820,16 @@ void MainWindow::createToolBar()
             toolbar_->addSeparator();
             continue;
         }
+        if (index == 14) {
+            syntaxToolButton_ = new QToolButton(toolbar_);
+            syntaxToolButton_->setAutoRaise(true);
+            syntaxToolButton_->setIcon(toolbarIcons_.value(14));
+            syntaxToolButton_->setToolTip(tr("&Syntax"));
+            syntaxToolButton_->setMenu(syntaxMenu_);
+            syntaxToolButton_->setPopupMode(QToolButton::InstantPopup);
+            toolbar_->addWidget(syntaxToolButton_);
+            continue;
+        }
         if (QAction *action = toolbarActions_.value(index))
             toolbar_->addAction(action);
     }
@@ -844,66 +858,41 @@ void MainWindow::createStatusBar()
 
 void MainWindow::loadToolbarIcons()
 {
-    // 图标按原生版 Toolbar2.bmp 的索引号命名，与 createMenus() 里的 iconIndex 一一对应。
-    // 简约线框 SVG（单色深灰描边），按 24/48 px 渲染覆盖 1x/2x 屏幕。
-    static const struct { int index; const char *name; } kIcons[] = {
-        { 0,  "new" },          { 1,  "open" },         { 2,  "browse" },
-        { 3,  "save" },         { 4,  "undo" },         { 5,  "redo" },
-        { 6,  "cut" },          { 7,  "copy" },         { 8,  "paste" },
-        { 9,  "find" },         { 10, "replace" },      { 11, "word_wrap" },
-        { 12, "zoom_in" },      { 13, "zoom_out" },     { 14, "syntax" },
-        { 16, "exit" },         { 17, "save_as" },      { 18, "save_copy" },
-        { 20, "print" },        { 21, "favorites" },    { 22, "favorites_add" },
-        { 23, "fold" },         { 24, "launch" },       { 25, "focus" },
-        { 27, "recent" },       { 28, "pin" },          { 29, "find_in_files" },
-        { 30, "zoom_reset" },   { 31, "new_window" },
-    };
+    // 直接使用原生 Notepad4/Notepad11 的 Toolbar2.bmp 三态图标，
+    // 保证工具栏所有按钮视觉统一，语法按钮也使用原生第 14 格图标。
+    const QImage normalStrip(QStringLiteral(":/toolbar/Toolbar2.bmp"));
+    const QImage hotStrip(QStringLiteral(":/toolbar/Toolbar2Hot.bmp"));
+    const QImage disabledStrip(QStringLiteral(":/toolbar/Toolbar2Disabled.bmp"));
+    if (normalStrip.isNull() || normalStrip.height() <= 0)
+        return;
 
-    // 深色主题下，淡粉底会刺眼、灰色描边会与深色工具栏同色，渲染前做一次颜色替换。
-    static const struct { const char *from; const char *to; } kDarkColors[] = {
-        {"#fff7fa", "#4a4448"},
-        {"#ffffff", "#2b2b2b"}, {"#fafafa", "#2b2b2b"},
-        {"#f0f0f0", "#3a3a3a"}, {"#f3f5fa", "#3a3a3a"}, {"#eef2f8", "#3a3a3a"}, {"#e8ebf0", "#3a3a3a"},
-        {"#e0e0e0", "#4a4a4a"}, {"#e2e2e2", "#4a4a4a"},
-        {"#7a7a7a", "#b5b5b5"},
-    };
-    const int darkColorCount = int(sizeof(kDarkColors) / sizeof(kDarkColors[0]));
+    const int size = normalStrip.height();
+    const int count = normalStrip.width() / size;
+    const QColor transparent = normalStrip.pixelColor(0, 0);
 
-    for (const auto &def : kIcons) {
-        QFile file(QStringLiteral(":/toolbar/%1.svg").arg(QLatin1String(def.name)));
-        if (!file.open(QIODevice::ReadOnly))
-            continue;
-        QByteArray svg = file.readAll();
-
-        if (dark_) {
-            QString text = QString::fromUtf8(svg);
-            // 两阶段替换：先换成唯一占位符，再换成目标色，避免映射链式覆盖。
-            QStringList tokens;
-            for (int i = 0; i < darkColorCount; ++i) {
-                const QString token = QStringLiteral("@@NP11%1@@").arg(i);
-                tokens << token;
-                text.replace(QLatin1String(kDarkColors[i].from), token);
+    auto makePixmap = [size, transparent](const QImage &strip, int index, int targetSize) {
+        QImage image = strip.copy(index * size, 0, size, size).convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (image.pixelColor(x, y) == transparent)
+                    image.setPixelColor(x, y, QColor(0, 0, 0, 0));
             }
-            for (int i = 0; i < tokens.size(); ++i)
-                text.replace(tokens[i], QLatin1String(kDarkColors[i].to));
-            svg = text.toUtf8();
         }
+        if (targetSize != size)
+            image = image.scaled(targetSize, targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        return QPixmap::fromImage(image);
+    };
 
-        QSvgRenderer renderer(svg);
-        if (!renderer.isValid())
-            continue;
-
+    for (int index = 0; index < count; ++index) {
         QIcon icon;
-        for (int size : { 24, 48 }) {
-            QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
-            image.fill(Qt::transparent);
-            QPainter painter(&image);
-            painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-            renderer.render(&painter, QRectF(0, 0, size, size));
-            painter.end();
-            icon.addPixmap(QPixmap::fromImage(image));
+        for (int targetSize : { size, size * 2 }) {
+            icon.addPixmap(makePixmap(normalStrip, index, targetSize), QIcon::Normal, QIcon::Off);
+            if (!hotStrip.isNull())
+                icon.addPixmap(makePixmap(hotStrip, index, targetSize), QIcon::Active, QIcon::Off);
+            if (!disabledStrip.isNull())
+                icon.addPixmap(makePixmap(disabledStrip, index, targetSize), QIcon::Disabled, QIcon::Off);
         }
-        toolbarIcons_.insert(def.index, icon);
+        toolbarIcons_.insert(index, icon);
     }
 }
 
