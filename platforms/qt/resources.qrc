@@ -4,13 +4,14 @@
         <file alias="logo_png">assets/logo.png</file>
         <file alias="logo_hires">assets/logo_hires.png</file>
     </qresource>
-    <!-- 工具栏图标：键名与原生版 Toolbar2.bmp 的图标索引一致（MainWindow::loadToolbarIcons）。
-         未映射到的索引（15/19/26）原生版也未放按钮。 -->
+    <!-- 工具栏图标：PNG 由 Notepad3 官方 BMP 转换而来，保留 alpha；48px 用于 2x 屏幕。 -->
     <qresource prefix="/toolbar">
-        <!-- 原生 Notepad4/Notepad11 24px 工具栏三态图标。 -->
-        <file alias="Toolbar2.bmp">assets/Toolbar2.bmp</file>
-        <file alias="Toolbar2Hot.bmp">assets/Toolbar2Hot.bmp</file>
-        <file alias="Toolbar2Disabled.bmp">assets/Toolbar2Disabled.bmp</file>
+        <file alias="Toolbar2.png">assets/Toolbar2.png</file>
+        <file alias="Toolbar2Hot.png">assets/Toolbar2Hot.png</file>
+        <file alias="Toolbar2Disabled.png">assets/Toolbar2Disabled.png</file>
+        <file alias="Toolbar2_48.png">assets/Toolbar2_48.png</file>
+        <file alias="Toolbar2Hot_48.png">assets/Toolbar2Hot_48.png</file>
+        <file alias="Toolbar2Disabled_48.png">assets/Toolbar2Disabled_48.png</file>
     </qresource>
     <qresource prefix="/i18n">
         <file alias="Notepad11_zh_CN.qm">translations/Notepad11_zh_CN.qm</file>

@@ -858,40 +858,49 @@ void MainWindow::createStatusBar()
 
 void MainWindow::loadToolbarIcons()
 {
-    // 直接使用原生 Notepad4/Notepad11 的 Toolbar2.bmp 三态图标，
-    // 保证工具栏所有按钮视觉统一，语法按钮也使用原生第 14 格图标。
-    const QImage normalStrip(QStringLiteral(":/toolbar/Toolbar2.bmp"));
-    const QImage hotStrip(QStringLiteral(":/toolbar/Toolbar2Hot.bmp"));
-    const QImage disabledStrip(QStringLiteral(":/toolbar/Toolbar2Disabled.bmp"));
-    if (normalStrip.isNull() || normalStrip.height() <= 0)
-        return;
+    // Notepad3 官方条带已转成保留 alpha 的 PNG：24px 用于 1x，48px 用于 2x，
+    // 避免 Qt 把 32-bit BMP 当不透明 RGB32 后靠纯黑抠图产生灰边。
+    const auto pixmapAt = [](const QImage &strip, int index, int cellSize, int targetSize, qreal dpr) {
+        if (strip.isNull() || strip.height() < cellSize)
+            return QPixmap();
+        if (index < 0 || (index + 1) * cellSize > strip.width())
+            return QPixmap();
 
-    const int size = normalStrip.height();
-    const int count = normalStrip.width() / size;
-    const QColor transparent = normalStrip.pixelColor(0, 0);
-
-    auto makePixmap = [size, transparent](const QImage &strip, int index, int targetSize) {
-        QImage image = strip.copy(index * size, 0, size, size).convertToFormat(QImage::Format_ARGB32);
-        for (int y = 0; y < image.height(); ++y) {
-            for (int x = 0; x < image.width(); ++x) {
-                if (image.pixelColor(x, y) == transparent)
-                    image.setPixelColor(x, y, QColor(0, 0, 0, 0));
-            }
-        }
-        if (targetSize != size)
+        QImage image = strip.copy(index * cellSize, 0, cellSize, cellSize)
+                           .convertToFormat(QImage::Format_ARGB32);
+        if (targetSize != cellSize)
             image = image.scaled(targetSize, targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        return QPixmap::fromImage(image);
+        QPixmap pm = QPixmap::fromImage(image);
+        pm.setDevicePixelRatio(dpr);
+        return pm;
     };
 
-    for (int index = 0; index < count; ++index) {
+    const QImage normal1x(QStringLiteral(":/toolbar/Toolbar2.png"));
+    const QImage hot1x(QStringLiteral(":/toolbar/Toolbar2Hot.png"));
+    const QImage disabled1x(QStringLiteral(":/toolbar/Toolbar2Disabled.png"));
+    const QImage normal2x(QStringLiteral(":/toolbar/Toolbar2_48.png"));
+    const QImage hot2x(QStringLiteral(":/toolbar/Toolbar2Hot_48.png"));
+    const QImage disabled2x(QStringLiteral(":/toolbar/Toolbar2Disabled_48.png"));
+
+    for (int index = 0; index < 32; ++index) {
         QIcon icon;
-        for (int targetSize : { size, size * 2 }) {
-            icon.addPixmap(makePixmap(normalStrip, index, targetSize), QIcon::Normal, QIcon::Off);
-            if (!hotStrip.isNull())
-                icon.addPixmap(makePixmap(hotStrip, index, targetSize), QIcon::Active, QIcon::Off);
-            if (!disabledStrip.isNull())
-                icon.addPixmap(makePixmap(disabledStrip, index, targetSize), QIcon::Disabled, QIcon::Off);
-        }
+        const auto addState = [&pixmapAt, &icon, index](const QImage &strip1x,
+                                                              const QImage &strip2x,
+                                                              QIcon::Mode mode) {
+            const QPixmap pm1x = pixmapAt(strip1x, index, 24, 24, 1.0);
+            if (!pm1x.isNull())
+                icon.addPixmap(pm1x, mode, QIcon::Off);
+
+            QPixmap pm2x = pixmapAt(strip2x, index, 48, 48, 2.0);
+            if (pm2x.isNull())
+                pm2x = pixmapAt(strip1x, index, 24, 48, 2.0);
+            if (!pm2x.isNull())
+                icon.addPixmap(pm2x, mode, QIcon::Off);
+        };
+
+        addState(normal1x, normal2x, QIcon::Normal);
+        addState(hot1x, hot2x, QIcon::Active);
+        addState(disabled1x, disabled2x, QIcon::Disabled);
         toolbarIcons_.insert(index, icon);
     }
 }
