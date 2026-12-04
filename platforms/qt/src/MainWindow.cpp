@@ -1951,8 +1951,7 @@ void MainWindow::showDocumentStatistics()
     const int chars = static_cast<int>(editor->SendScintilla(QsciScintillaBase::SCI_COUNTCHARACTERS));
     QMessageBox box(this);
     box.setWindowTitle(tr("Document Statistics"));
-    box.setIconPixmap(QPixmap(QStringLiteral(":/logo/logo_png"))
-                          .scaled(48, 48, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    box.setIcon(QMessageBox::NoIcon);
     box.setText(tr("Lines: %1\nCharacters: %2\nWords: %3\nBytes (UTF-8): %4")
                     .arg(editor->lines())
                     .arg(chars)
@@ -2054,8 +2053,11 @@ void MainWindow::about()
 {
     QMessageBox box(this);
     box.setWindowTitle(tr("About Notepad11"));
-    box.setIconPixmap(QPixmap(QStringLiteral(":/logo/logo_png"))
-                          .scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    const qreal dpr = devicePixelRatioF();
+    QPixmap aboutPm = QPixmap(QStringLiteral(":/logo/logo_hires"))
+                          .scaled(int(64 * dpr), int(64 * dpr), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    aboutPm.setDevicePixelRatio(dpr);
+    box.setIconPixmap(aboutPm);
     box.setText(tr("<b>Notepad11</b> v%1<br>A Qt/QScintilla cross-platform text editor.")
                     .arg(QStringLiteral(APP_VERSION)));
     box.exec();
