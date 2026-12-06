@@ -13,6 +13,7 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDockWidget>
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFile>
@@ -806,14 +807,13 @@ void MainWindow::createToolBar()
     toolbar_ = addToolBar(tr("Main"));
     toolbar_->setMovable(false);
     toolbar_->setObjectName(QStringLiteral("mainToolBar"));
-    toolbar_->setIconSize(QSize(24, 24));
+    toolbar_->setIconSize(QSize(16, 16));
     toolbar_->setVisible(toolbarVisible_);
 
-    // 与原生版 s_tbbMainWnd 前 39 项一致 (src/Notepad11.c:243)。
+    // 只保留有 Notepad++ 图标的功能按钮；-1 为分隔符。
     static const int buttons[] = {
-        0, 31, -1, 1, 3, 2, 27, -1, 4, 5, -1, 6, 7, 8, -1, 9, 10, -1,
-        29, -1, 11, -1, 23, 25, -1, 21, 22, -1, 12, 30, 13, -1, 14, -1,
-        24, -1, 28, -1, 16,
+        0, 1, 3, 2, -1, 4, 5, -1, 6, 7, 8, -1, 9, 10, -1,
+        11, -1, 12, 13, -1, 14, -1, 16,
     };
     for (int index : buttons) {
         if (index < 0) {
@@ -858,50 +858,21 @@ void MainWindow::createStatusBar()
 
 void MainWindow::loadToolbarIcons()
 {
-    // Notepad3 官方条带已转成保留 alpha 的 PNG：24px 用于 1x，48px 用于 2x，
-    // 避免 Qt 把 32-bit BMP 当不透明 RGB32 后靠纯黑抠图产生灰边。
-    const auto pixmapAt = [](const QImage &strip, int index, int cellSize, int targetSize, qreal dpr) {
-        if (strip.isNull() || strip.height() < cellSize)
-            return QPixmap();
-        if (index < 0 || (index + 1) * cellSize > strip.width())
-            return QPixmap();
-
-        QImage image = strip.copy(index * cellSize, 0, cellSize, cellSize)
-                           .convertToFormat(QImage::Format_ARGB32);
-        if (targetSize != cellSize)
-            image = image.scaled(targetSize, targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        QPixmap pm = QPixmap::fromImage(image);
-        pm.setDevicePixelRatio(dpr);
-        return pm;
+    // notepad 16px 图标：亮色用彩色，暗色用浅灰单色，直接使用不缩放。
+    static const struct { int index; const char *name; } kIcons[] = {
+        { 0, "new" },          { 1, "open" },         { 2, "fileBrowser" },
+        { 3, "save" },         { 4, "undo" },         { 5, "redo" },
+        { 6, "cut" },          { 7, "copy" },         { 8, "paste" },
+        { 9, "find" },         { 10, "findrep" },     { 11, "wrap" },
+        { 12, "zoomIn" },      { 13, "zoomOut" },     { 14, "udl" },
+        { 16, "close" },
     };
-
-    const QImage normal1x(QStringLiteral(":/toolbar/Toolbar2.png"));
-    const QImage hot1x(QStringLiteral(":/toolbar/Toolbar2Hot.png"));
-    const QImage disabled1x(QStringLiteral(":/toolbar/Toolbar2Disabled.png"));
-    const QImage normal2x(QStringLiteral(":/toolbar/Toolbar2_48.png"));
-    const QImage hot2x(QStringLiteral(":/toolbar/Toolbar2Hot_48.png"));
-    const QImage disabled2x(QStringLiteral(":/toolbar/Toolbar2Disabled_48.png"));
-
-    for (int index = 0; index < 32; ++index) {
-        QIcon icon;
-        const auto addState = [&pixmapAt, &icon, index](const QImage &strip1x,
-                                                              const QImage &strip2x,
-                                                              QIcon::Mode mode) {
-            const QPixmap pm1x = pixmapAt(strip1x, index, 24, 24, 1.0);
-            if (!pm1x.isNull())
-                icon.addPixmap(pm1x, mode, QIcon::Off);
-
-            QPixmap pm2x = pixmapAt(strip2x, index, 48, 48, 2.0);
-            if (pm2x.isNull())
-                pm2x = pixmapAt(strip1x, index, 24, 48, 2.0);
-            if (!pm2x.isNull())
-                icon.addPixmap(pm2x, mode, QIcon::Off);
-        };
-
-        addState(normal1x, normal2x, QIcon::Normal);
-        addState(hot1x, hot2x, QIcon::Active);
-        addState(disabled1x, disabled2x, QIcon::Disabled);
-        toolbarIcons_.insert(index, icon);
+    const QString theme = dark_ ? QStringLiteral("dark") : QStringLiteral("light");
+    toolbarIcons_.clear();
+    for (const auto &def : kIcons) {
+        toolbarIcons_.insert(def.index,
+                             QIcon(QStringLiteral(":/np3/%1/%2.png")
+                                       .arg(theme, QLatin1String(def.name))));
     }
 }
 
@@ -923,9 +894,21 @@ void MainWindow::applyAppTheme()
         qApp->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
         qApp->setPalette(p);
     } else {
-        if (QStyle *style = QStyleFactory::create(defaultStyleName_))
-            qApp->setStyle(style);
-        qApp->setPalette(qApp->style()->standardPalette());
+        // 亮色也用 Fusion + 显式亮色调色板，避免 macOS 系统暗色外观让工具栏变暗。
+        QPalette p(QColor(QStringLiteral("#f0f0f0")));
+        p.setColor(QPalette::Window, QColor(QStringLiteral("#f0f0f0")));
+        p.setColor(QPalette::WindowText, QColor(QStringLiteral("#000000")));
+        p.setColor(QPalette::Base, QColor(QStringLiteral("#ffffff")));
+        p.setColor(QPalette::AlternateBase, QColor(QStringLiteral("#f5f5f5")));
+        p.setColor(QPalette::Text, QColor(QStringLiteral("#000000")));
+        p.setColor(QPalette::Button, QColor(QStringLiteral("#f0f0f0")));
+        p.setColor(QPalette::ButtonText, QColor(QStringLiteral("#000000")));
+        p.setColor(QPalette::ToolTipBase, QColor(QStringLiteral("#ffffdc")));
+        p.setColor(QPalette::ToolTipText, QColor(QStringLiteral("#000000")));
+        p.setColor(QPalette::Highlight, QColor(QStringLiteral("#3d78c2")));
+        p.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
+        qApp->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+        qApp->setPalette(p);
     }
 }
 
@@ -1960,10 +1943,13 @@ void MainWindow::showDocumentStatistics()
 
 void MainWindow::openContainingFolder()
 {
+    QString dir;
     QsciScintilla *editor = currentEditor();
-    if (!editor || states_[editor].filePath.isEmpty())
-        return;
-    QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(states_[editor].filePath).absolutePath()));
+    if (editor && !states_[editor].filePath.isEmpty())
+        dir = QFileInfo(states_[editor].filePath).absolutePath();
+    if (dir.isEmpty())
+        dir = QDir::homePath();
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 
 void MainWindow::executeDocument()
