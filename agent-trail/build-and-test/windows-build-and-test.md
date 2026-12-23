@@ -16,6 +16,8 @@ pwsh -NoProfile -File test\TestWebTemplates.ps1
 pwsh -NoProfile -File Build\scripts\Test-Docs.ps1
 ```
 
+These commands require PowerShell 7 (`pwsh`), not Windows PowerShell 5.1: `powershell -NoProfile -ExecutionPolicy Bypass -File Build\scripts\Test-Docs.ps1` fails at `Build\scripts\Test-Docs.ps1:24` with `找不到“GetFullPath”的重载，参数计数为:“2”` because `[IO.Path]::GetFullPath($Matches[1], $repo)` uses the two-argument overload. Check for `pwsh` before running them; if absent, report the docs check as unrun rather than treating other PowerShell hosts as equivalent. Evidence: running that command on a host without `pwsh` installed.
+
 The lexer-sorting (`src\Styles.c`), zoom call-tip (`src\Notepad11.c`) and WebTemplate (`src\Notepad11.c`, linking `src\DynStrg.c`) runners follow the same pattern: they extract named functions into a harness under `%TEMP%` and remove it afterwards. Native regression CI does not run them.
 
 The encoding runner compiles current detector functions in a temporary native harness and removes its generated files. It requires Visual C++ build tools and stubs application state and UCHARDET; it does not test the full editor load path. See [Encoding diagnostics and tests](../domain/encoding-diagnostics-and-tests.md#regression-coverage).
@@ -56,6 +58,7 @@ Use the default solution target for integration, as CI does. If a narrower targe
 ## Tests and CI
 
 - For upstream PRs and CI runs, pass `--repo notepad11/Notepad11` to `gh` commands. Unqualified commands in a fork checkout can target the fork, returning a missing PR or an unrelated run; confirm the target with `gh repo view --json nameWithOwner`.
+- A checkout's `origin` may be a personal GitHub fork (e.g. `git@github.com:crisqifawei/notepad11.git`) whose default branch is `main` while the local branch is `master`, so upstream PR/CI identity and `origin` are not the same thing. After `git remote set-url origin`, run `git fetch origin`, inspect `origin/HEAD` and `git merge-base`, set the local branch's upstream explicitly, and run `git remote prune origin` to drop stale `origin/master` refs left by the old remote; stash conflicting local edits before fast-forwarding. Evidence: `git remote -v`, `git branch -vv`, and `git remote prune origin` after switching to `git@github.com:crisqifawei/notepad11.git` (pruned `origin/master`, set `master` to track `origin/main`).
 - Product CI is `.github\workflows\build.yml`: `windows-2025-vs2026`, Release on Win32, x64, x64_AVX2, and ARM64. Version/GUI tests run on Win32 and x64.
 - Docs CI is `.github\workflows\docs.yml`; it runs the existing docs checker independently, including Markdown-only changes that skip the product build.
 - Native regression CI is `.github\workflows\native-tests.yml`: one Windows job runs the three extracted-function harnesses for relevant source, test, fixture, or workflow changes. Docs-only changes do not trigger it; no GUI or full-product coverage is implied.

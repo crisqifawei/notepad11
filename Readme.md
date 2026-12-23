@@ -1,13 +1,17 @@
+<p align="center">
+  <img src="platforms/qt/assets/logo.png" alt="Notepad11 Logo" width="128">
+</p>
+
 # Notepad11
 
 **A fast, lightweight, Scintilla-based text editor for Windows**
 
 [![License](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg?style=flat-square)](https://opensource.org/licenses/BSD-3-Clause)
-[![CI](https://img.shields.io/github/actions/workflow/status/notepad11/Notepad11/build.yml?style=flat-square&label=CI)](https://github.com/notepad11/Notepad11/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/notepad11/Notepad11?style=flat-square&label=Release&color=0e7490)](https://notepad11.com/downloads/notepad11/)
-[![Nightly](https://img.shields.io/github/v/release/notepad11/Notepad11?include_prereleases&style=flat-square&label=Nightly&color=6e40c9)](https://github.com/notepad11/Notepad11/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/crisqifawei/notepad11/build.yml?style=flat-square&label=CI)](https://github.com/crisqifawei/notepad11/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/crisqifawei/notepad11?style=flat-square&label=Release&color=0e7490)](https://notepad11.com/downloads/notepad11/)
+[![Nightly](https://img.shields.io/github/v/release/crisqifawei/notepad11?include_prereleases&style=flat-square&label=Nightly&color=6e40c9)](https://github.com/crisqifawei/notepad11/releases)
 
-[Website](https://notepad11.com/downloads/notepad11/) · [Downloads](https://github.com/notepad11/Notepad11/releases) · [Documentation](https://notepad11.com/documents/notepad11/) · [FAQ](readme/faq/FAQ.md) · [Changelog](https://notepad11.com/downloads/notepad11/update) · [Sponsor](https://github.com/sponsors/notepad11)
+[Website](https://notepad11.com/downloads/notepad11/) · [Downloads](https://github.com/crisqifawei/notepad11/releases) · [Documentation](https://notepad11.com/documents/notepad11/) · [FAQ](readme/faq/FAQ.md) · [Changelog](https://notepad11.com/downloads/notepad11/update) · [Sponsor](https://github.com/sponsors/notepad11)
 
 ---
 
@@ -15,10 +19,14 @@ Notepad11 is a free, open-source text editor with syntax highlighting for Window
 
 > Notepad11 is based on code from Florian Balmer's [Notepad2](https://www.flos-freeware.ch/notepad2.html) and XhmikosR's [Notepad2-mod](https://xhmikosr.github.io/notepad2-mod/). MiniPath is based on Florian Balmer's metapath.
 
-<!-- TODO: Add a screenshot of the Notepad11 main window here.
-     Save the image as doc/screenshot.png and uncomment the line below:
-     ![Notepad11 Screenshot](doc/screenshot.png)
--->
+## Editions and branding
+
+This repository contains two builds that share the hand-drawn pink notebook logo (`platforms/qt/assets/logo.png`):
+
+- **Win32 native edition** (primary Windows build): the C/C++ solution `Notepad11.sln`, using `res\Notepad11.ico` as the executable and dialog icon. Built with Visual Studio on Windows; produces a standalone `Notepad11.exe` plus language DLLs.
+- **Qt cross-platform edition** (`platforms/qt/`): an independent Qt6/QScintilla CMake project using `platforms/qt/assets/logo.ico` and `logo_hires.png`, with its own toolbar icons, theme handling, and packaging scripts.
+
+Both editions use the same pink notebook icon: keep `res\Notepad11.ico` and `platforms\qt\assets\logo.ico` in sync when the logo changes.
 
 ## Features
 
@@ -82,30 +90,31 @@ Over 55 languages supported, including:
 | Channel | Link |
 |---------|------|
 | **Stable Release** | [notepad11.com/downloads/notepad11](https://notepad11.com/downloads/notepad11/) |
-| **GitHub Releases** | [github.com/notepad11/Notepad11/releases](https://github.com/notepad11/Notepad11/releases) |
-| **Nightly Builds** | [Pre-releases on GitHub](https://github.com/notepad11/Notepad11/releases) |
+| **GitHub Releases** | [github.com/crisqifawei/notepad11/releases](https://github.com/crisqifawei/notepad11/releases) |
+| **Nightly Builds** | [Pre-releases on GitHub](https://github.com/crisqifawei/notepad11/releases) |
 
 Notepad11 is fully **portable** — no installation required. Extract the archive and run `Notepad11.exe`. Settings are stored in `Notepad11.ini` alongside the executable. See [Replacing Windows Notepad](https://notepad11.com/documents/notepad11/) for system-wide integration.
 
 ## Building from Source
 
-Notepad11 is built with **Visual Studio 2022** (toolset v143) targeting the Windows SDK.
+### Win32 native edition (Windows)
+
+Requires Visual Studio 2022 (toolset v143) or Visual Studio 2026 (toolset v145) with the Windows SDK. Run from the repository root in PowerShell:
 
 ```powershell
-# Restore NuGet packages (required once)
-nuget restore Notepad11.sln
+# Generate src\VersionEx.h and res\Notepad11.exe.conf.manifest from Versions\ templates
+powershell -NoProfile -ExecutionPolicy Bypass -File Version.ps1
 
-# Build a specific platform
+# Build x64 Release (or Win32 / x64_AVX2 / ARM64 with Build\BuildAll.cmd Release)
 Build\Build_x64.cmd Release
-
-# Build all platforms (Win32, x64, x64_AVX2, ARM64)
-Build\BuildAll.cmd Release
-
-# Or use MSBuild directly
-msbuild Notepad11.sln /m /p:Configuration=Release /p:Platform=x64
 ```
 
-Run `Version.ps1` before building to generate version headers from templates in `Versions\`.
+The linked executable is written to `Bin\Release_x64_v143\Notepad11.exe` (`v145` on Visual Studio 2026). `Bin\` is git-ignored; distributable Windows binaries are kept in `releases\` (for example `releases\Notepad11-windows-x64-7.26.1223.1.exe`). After replacing `res\Notepad11.ico`, rebuild `src\Notepad11.vcxproj` with `/t:Rebuild` so the new icon is embedded.
+
+### Qt cross-platform edition
+
+- **Windows (MSYS2 ucrt64)**: install Qt6 and QScintilla for `ucrt64`, then run `platforms\qt\build_windows.bat`. Required CMake paths and runtime DLLs are documented in [Qt cross-platform build](agent-trail/build-and-test/qt-cross-platform-build.md).
+- **macOS**: requires a Mac with Xcode command-line tools, Qt6 + QScintilla, and `platforms\qt\package.sh` (`macdeployqt` + `codesign` + `hdiutil`); universal Intel + Apple Silicon `.dmg` builds additionally need the universal Qt 6.8.2 SDK. macOS artifacts cannot be generated from Windows or by the current Windows-only CI (`.github\workflows\build.yml`).
 
 ## Configuration
 
@@ -185,8 +194,8 @@ Common questions inherited from Notepad2 / Notepad2-mod, updated for Notepad11 �
 
 Contributions are welcome! Here's how to help:
 
-1. **Report bugs** — [Open an issue](https://github.com/notepad11/Notepad11/issues) with steps to reproduce
-2. **Submit pull requests** — Fork the repo, create a feature branch, and submit a PR against `master`
+1. **Report bugs** — [Open an issue](https://github.com/crisqifawei/notepad11/issues) with steps to reproduce
+2. **Submit pull requests** — Fork the repo, create a feature branch, and submit a PR against `main`
 3. **Translate** — Add or improve translations in the `language\` directory
 4. **Spread the word** — Star the repo and share with others
 
