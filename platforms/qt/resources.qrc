@@ -4,40 +4,13 @@
         <file alias="logo_png">assets/logo.png</file>
         <file alias="logo_hires">assets/logo_hires.png</file>
     </qresource>
-    <!-- 工具栏图标：亮色为 notepad 彩色 16px，暗色为浅灰单色 16px。 -->
-    <qresource prefix="/np3">
-        <file alias="light/new.png">assets/np3/light/new.png</file>
-        <file alias="light/open.png">assets/np3/light/open.png</file>
-        <file alias="light/save.png">assets/np3/light/save.png</file>
-        <file alias="light/fileBrowser.png">assets/np3/light/fileBrowser.png</file>
-        <file alias="light/undo.png">assets/np3/light/undo.png</file>
-        <file alias="light/redo.png">assets/np3/light/redo.png</file>
-        <file alias="light/cut.png">assets/np3/light/cut.png</file>
-        <file alias="light/copy.png">assets/np3/light/copy.png</file>
-        <file alias="light/paste.png">assets/np3/light/paste.png</file>
-        <file alias="light/find.png">assets/np3/light/find.png</file>
-        <file alias="light/findrep.png">assets/np3/light/findrep.png</file>
-        <file alias="light/wrap.png">assets/np3/light/wrap.png</file>
-        <file alias="light/zoomIn.png">assets/np3/light/zoomIn.png</file>
-        <file alias="light/zoomOut.png">assets/np3/light/zoomOut.png</file>
-        <file alias="light/udl.png">assets/np3/light/udl.png</file>
-        <file alias="light/close.png">assets/np3/light/close.png</file>
-        <file alias="dark/new.png">assets/np3/dark/new.png</file>
-        <file alias="dark/open.png">assets/np3/dark/open.png</file>
-        <file alias="dark/save.png">assets/np3/dark/save.png</file>
-        <file alias="dark/fileBrowser.png">assets/np3/dark/fileBrowser.png</file>
-        <file alias="dark/undo.png">assets/np3/dark/undo.png</file>
-        <file alias="dark/redo.png">assets/np3/dark/redo.png</file>
-        <file alias="dark/cut.png">assets/np3/dark/cut.png</file>
-        <file alias="dark/copy.png">assets/np3/dark/copy.png</file>
-        <file alias="dark/paste.png">assets/np3/dark/paste.png</file>
-        <file alias="dark/find.png">assets/np3/dark/find.png</file>
-        <file alias="dark/findrep.png">assets/np3/dark/findrep.png</file>
-        <file alias="dark/wrap.png">assets/np3/dark/wrap.png</file>
-        <file alias="dark/zoomIn.png">assets/np3/dark/zoomIn.png</file>
-        <file alias="dark/zoomOut.png">assets/np3/dark/zoomOut.png</file>
-        <file alias="dark/udl.png">assets/np3/dark/udl.png</file>
-        <file alias="dark/close.png">assets/np3/dark/close.png</file>
+    <!-- 工具栏图标：键名与原生版 Toolbar2.bmp 的图标索引一致（MainWindow::loadToolbarIcons）。
+         未映射到的索引（15/19/26）原生版也未放按钮。 -->
+    <qresource prefix="/toolbar">
+        <!-- 原生 Notepad4/Notepad11 24px 工具栏三态图标。 -->
+        <file alias="Toolbar2.bmp">assets/Toolbar2.bmp</file>
+        <file alias="Toolbar2Hot.bmp">assets/Toolbar2Hot.bmp</file>
+        <file alias="Toolbar2Disabled.bmp">assets/Toolbar2Disabled.bmp</file>
     </qresource>
     <qresource prefix="/i18n">
         <file alias="Notepad11_zh_CN.qm">translations/Notepad11_zh_CN.qm</file>

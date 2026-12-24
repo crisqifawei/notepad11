@@ -116,7 +116,7 @@ Notepad11 is fully **portable** — no installation required. Extract the archiv
 Distributable Windows packages in `releases\`:
 
 - `releases\Notepad11-windows-x64.zip` — portable package with the full deployed Qt runtime (exe, DLLs, plugin directories).
-- `releases\Notepad11-windows-x64-setup-7.26.12.exe` — Inno Setup installer built from `platforms\qt\setup.iss`. It uses a fixed `AppId`, `UsePreviousAppDir=yes`, and `CloseApplications=force` to upgrade/overwrite an existing installation in place, and silently removes older per-user installs with a different `AppId`.
+- `releases\Notepad11-windows-x64-setup-7.26.13.exe` — Inno Setup installer built from `platforms\qt\setup.iss`. It uses a fixed `AppId`, `UsePreviousAppDir=yes`, and `CloseApplications=force` to upgrade/overwrite an existing installation in place, and silently removes older per-user installs with a different `AppId`.
 
 ### Win32 native edition (Windows)
 

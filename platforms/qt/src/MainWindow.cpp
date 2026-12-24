@@ -807,13 +807,14 @@ void MainWindow::createToolBar()
     toolbar_ = addToolBar(tr("Main"));
     toolbar_->setMovable(false);
     toolbar_->setObjectName(QStringLiteral("mainToolBar"));
-    toolbar_->setIconSize(QSize(16, 16));
+    toolbar_->setIconSize(QSize(24, 24));
     toolbar_->setVisible(toolbarVisible_);
 
-    // 只保留有 Notepad++ 图标的功能按钮；-1 为分隔符。
+    // 与原生版 s_tbbMainWnd 前 39 项一致 (src/Notepad11.c:243)。
     static const int buttons[] = {
-        0, 1, 3, 2, -1, 4, 5, -1, 6, 7, 8, -1, 9, 10, -1,
-        11, -1, 12, 13, -1, 14, -1, 16,
+        0, 31, -1, 1, 3, 2, 27, -1, 4, 5, -1, 6, 7, 8, -1, 9, 10, -1,
+        29, -1, 11, -1, 23, 25, -1, 21, 22, -1, 12, 30, 13, -1, 14, -1,
+        24, -1, 28, -1, 16,
     };
     for (int index : buttons) {
         if (index < 0) {
@@ -858,21 +859,41 @@ void MainWindow::createStatusBar()
 
 void MainWindow::loadToolbarIcons()
 {
-    // notepad 16px 图标：亮色用彩色，暗色用浅灰单色，直接使用不缩放。
-    static const struct { int index; const char *name; } kIcons[] = {
-        { 0, "new" },          { 1, "open" },         { 2, "fileBrowser" },
-        { 3, "save" },         { 4, "undo" },         { 5, "redo" },
-        { 6, "cut" },          { 7, "copy" },         { 8, "paste" },
-        { 9, "find" },         { 10, "findrep" },     { 11, "wrap" },
-        { 12, "zoomIn" },      { 13, "zoomOut" },     { 14, "udl" },
-        { 16, "close" },
+    // 直接使用原生 Notepad4/Notepad11 的 Toolbar2.bmp 三态图标，
+    // 保证工具栏所有按钮视觉统一，语法按钮也使用原生第 14 格图标。
+    const QImage normalStrip(QStringLiteral(":/toolbar/Toolbar2.bmp"));
+    const QImage hotStrip(QStringLiteral(":/toolbar/Toolbar2Hot.bmp"));
+    const QImage disabledStrip(QStringLiteral(":/toolbar/Toolbar2Disabled.bmp"));
+    if (normalStrip.isNull() || normalStrip.height() <= 0)
+        return;
+
+    const int size = normalStrip.height();
+    const int count = normalStrip.width() / size;
+    const QColor transparent = normalStrip.pixelColor(0, 0);
+
+    auto makePixmap = [size, transparent](const QImage &strip, int index, int targetSize) {
+        QImage image = strip.copy(index * size, 0, size, size).convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (image.pixelColor(x, y) == transparent)
+                    image.setPixelColor(x, y, QColor(0, 0, 0, 0));
+            }
+        }
+        if (targetSize != size)
+            image = image.scaled(targetSize, targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        return QPixmap::fromImage(image);
     };
-    const QString theme = dark_ ? QStringLiteral("dark") : QStringLiteral("light");
-    toolbarIcons_.clear();
-    for (const auto &def : kIcons) {
-        toolbarIcons_.insert(def.index,
-                             QIcon(QStringLiteral(":/np3/%1/%2.png")
-                                       .arg(theme, QLatin1String(def.name))));
+
+    for (int index = 0; index < count; ++index) {
+        QIcon icon;
+        for (int targetSize : { size, size * 2 }) {
+            icon.addPixmap(makePixmap(normalStrip, index, targetSize), QIcon::Normal, QIcon::Off);
+            if (!hotStrip.isNull())
+                icon.addPixmap(makePixmap(hotStrip, index, targetSize), QIcon::Active, QIcon::Off);
+            if (!disabledStrip.isNull())
+                icon.addPixmap(makePixmap(disabledStrip, index, targetSize), QIcon::Disabled, QIcon::Off);
+        }
+        toolbarIcons_.insert(index, icon);
     }
 }
 
