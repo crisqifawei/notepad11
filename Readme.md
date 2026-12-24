@@ -23,8 +23,8 @@ Notepad11 is a free, open-source text editor with syntax highlighting for Window
 
 This repository contains two builds that share the hand-drawn pink notebook logo (`platforms/qt/assets/logo.png`):
 
-- **Win32 native edition** (primary Windows build): the C/C++ solution `Notepad11.sln`, using `res\Notepad11.ico` as the executable and dialog icon. Built with Visual Studio on Windows; produces a standalone `Notepad11.exe` plus language DLLs.
-- **Qt cross-platform edition** (`platforms/qt/`): an independent Qt6/QScintilla CMake project using `platforms/qt/assets/logo.ico` and `logo_hires.png`, with its own toolbar icons, theme handling, and packaging scripts.
+- **Qt cross-platform edition** (`platforms/qt/`, primary distributed build): a Qt6/QScintilla CMake project using `platforms/qt/assets/logo.ico` and `logo_hires.png`. It provides multi-tab editing (open multiple files in one window), a status-bar file path and window-title full path, a Find All search results panel, and dark/light themes. Windows and macOS packages are built from this edition.
+- **Win32 native edition**: the C/C++ solution `Notepad11.sln`, using `res\Notepad11.ico` as the executable and dialog icon. Built with Visual Studio on Windows; produces a single-document `Notepad11.exe` plus `lng\` language resources.
 
 Both editions use the same pink notebook icon: keep `res\Notepad11.ico` and `platforms\qt\assets\logo.ico` in sync when the logo changes.
 
@@ -97,6 +97,27 @@ Notepad11 is fully **portable** — no installation required. Extract the archiv
 
 ## Building from Source
 
+### Qt cross-platform edition (primary)
+
+- **Windows (MSYS2 MinGW64)**: install Qt6, QScintilla, CMake, and Ninja for `mingw64`, then configure and build:
+  ```bash
+  export PATH="/c/msys64/mingw64/bin:/c/msys64/usr/bin:$PATH"
+  cmake -S platforms/qt -B platforms/qt/build \
+    -DCMAKE_PREFIX_PATH=C:/msys64/mingw64 \
+    -DQSCINTILLA_INCLUDE_DIR=C:/msys64/mingw64/include/qt6 \
+    -DQSCINTILLA_LIBRARY=C:/msys64/mingw64/lib/libqscintilla2_qt6.dll.a \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build platforms/qt/build --config Release
+  /c/msys64/mingw64/bin/windeployqt6.exe --release platforms/qt/build/Notepad11.exe
+  ```
+  `platforms\qt\setup.iss` then compiles the overwrite-style installer from `platforms\qt\build`; see [Qt cross-platform build](agent-trail/build-and-test/qt-cross-platform-build.md) for details.
+- **macOS**: requires a Mac with Xcode command-line tools, Qt6 + QScintilla, and `platforms\qt\package.sh` (`macdeployqt` + `codesign` + `hdiutil`); universal Intel + Apple Silicon `.dmg` builds additionally need the universal Qt 6.8.2 SDK. macOS artifacts cannot be generated from Windows or by the current Windows-only CI (`.github\workflows\build.yml`).
+
+Distributable Windows packages in `releases\`:
+
+- `releases\Notepad11-windows-x64.zip` — portable package with the full deployed Qt runtime (exe, DLLs, plugin directories).
+- `releases\Notepad11-windows-x64-setup-7.26.12.exe` — Inno Setup installer built from `platforms\qt\setup.iss`. It uses a fixed `AppId`, `UsePreviousAppDir=yes`, and `CloseApplications=force` to upgrade/overwrite an existing installation in place, and silently removes older per-user installs with a different `AppId`.
+
 ### Win32 native edition (Windows)
 
 Requires Visual Studio 2022 (toolset v143) or Visual Studio 2026 (toolset v145) with the Windows SDK. Run from the repository root in PowerShell:
@@ -109,17 +130,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Version.ps1
 Build\Build_x64.cmd Release
 ```
 
-The linked executable is written to `Bin\Release_x64_v143\Notepad11.exe` (`v145` on Visual Studio 2026), alongside `lng\` language resources and the `minipath.exe` / `np11encrypt.exe` companion tools. `Bin\` is git-ignored; distributable Windows packages are kept in `releases\`:
-
-- `releases\Notepad11-windows-x64-7.26.1223.1.zip` — portable package preserving the full runtime layout so localized UI loads correctly.
-- `releases\Notepad11-windows-x64-setup-7.26.1223.1.exe` — Inno Setup installer built from `Build\scripts\Notepad11-native-setup.iss`. It uses a fixed `AppId`, `UsePreviousAppDir=yes`, and `CloseApplications=force` to upgrade/overwrite an existing installation in place, and silently removes older per-user installs with a different `AppId` before installing.
-
-After replacing `res\Notepad11.ico`, rebuild `src\Notepad11.vcxproj` with `/t:Rebuild` so the new icon is embedded.
-
-### Qt cross-platform edition
-
-- **Windows (MSYS2 ucrt64)**: install Qt6 and QScintilla for `ucrt64`, then run `platforms\qt\build_windows.bat`. Required CMake paths and runtime DLLs are documented in [Qt cross-platform build](agent-trail/build-and-test/qt-cross-platform-build.md).
-- **macOS**: requires a Mac with Xcode command-line tools, Qt6 + QScintilla, and `platforms\qt\package.sh` (`macdeployqt` + `codesign` + `hdiutil`); universal Intel + Apple Silicon `.dmg` builds additionally need the universal Qt 6.8.2 SDK. macOS artifacts cannot be generated from Windows or by the current Windows-only CI (`.github\workflows\build.yml`).
+The linked executable is written to `Bin\Release_x64_v143\Notepad11.exe` (`v145` on Visual Studio 2026), alongside `lng\` language resources and the `minipath.exe` / `np11encrypt.exe` companion tools. `Bin\` is git-ignored; `Build\scripts\Notepad11-native-setup.iss` can package this edition into a separate overwrite installer. After replacing `res\Notepad11.ico`, rebuild `src\Notepad11.vcxproj` with `/t:Rebuild` so the new icon is embedded.
 
 ## Configuration
 
