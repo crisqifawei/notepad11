@@ -811,7 +811,8 @@ void MainWindow::createToolBar()
     toolbar_->setIconSize(QSize(toolbarIconSize(), toolbarIconSize()));
     toolbar_->setVisible(toolbarVisible_);
 
-    // 与原生版 s_tbbMainWnd 前 39 项一致 (src/Notepad11.c:243)。
+    // 与原生版 s_tbbMainWnd 前 39 项一致 (src/Notepad11.c:243，
+    // 已用 TB_GETBUTTON 对 Bin\Release_x64_v143\Notepad11.exe 逐项核实)。
     static const int buttons[] = {
         0, 31, -1, 1, 3, 2, 27, -1, 4, 5, -1, 6, 7, 8, -1, 9, 10, -1,
         29, -1, 11, -1, 23, 25, -1, 21, 22, -1, 12, 30, 13, -1, 14, -1,
@@ -881,17 +882,16 @@ void MainWindow::loadToolbarIcons()
 
     const int count = normalStrip.width() / normalStrip.height();
 
-    // Match native ImageList_AddMasked(..., CLR_DEFAULT): the transparent key is
-    // the top-left pixel of each bitmap cell (Toolbar.bmp has white key for cells
-    // 0/29/30/31 and black key for the rest), so black/white cell backgrounds
-    // never show up as opaque boxes behind the icons.
+    // Match native ImageList_AddMasked(..., CLR_DEFAULT): CLR_DEFAULT masks out
+    // black pixels across the whole strip, so the white icon boxes on cells
+    // 0/29/30/31 stay visible exactly as in the native Win32 toolbar.
     auto makePixmap = [](const QImage &strip, int index, int targetSize) {
         if (strip.isNull() || strip.height() <= 0)
             return QPixmap();
         const int cell = strip.height();
         if (index < 0 || (index + 1) * cell > strip.width())
             return QPixmap();
-        const QColor transparent = strip.pixelColor(index * cell, 0);
+        const QColor transparent(0, 0, 0);
         QImage image = strip.copy(index * cell, 0, cell, cell).convertToFormat(QImage::Format_ARGB32);
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
@@ -947,7 +947,7 @@ void MainWindow::applyAppTheme()
         if (toolbar_)
             toolbar_->setStyleSheet(QStringLiteral(
                 "QToolBar { background: #141414; border: 0px; }"
-                "QToolBar::separator { background: #333333; width: 1px; margin: 4px 6px; }"));
+                "QToolBar::separator { background: #5b5b5b; width: 1px; margin: 4px 6px; }"));
     } else {
         // 亮色也用 Fusion + 显式亮色调色板，避免 macOS 系统暗色外观让工具栏变暗。
         QPalette p(QColor(QStringLiteral("#f0f0f0")));
