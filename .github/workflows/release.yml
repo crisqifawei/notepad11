@@ -1,0 +1,35 @@
+name: Release
+
+# Pushing a v* tag creates a GitHub Release and attaches the checked-in
+# Windows artifacts, using the built-in GITHUB_TOKEN so no local credentials
+# are needed on the publishing machine.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create release with Windows artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(releases/Notepad11-windows-x64-setup-*.exe releases/Notepad11-windows-x64.zip)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No release artifacts found" >&2
+            exit 1
+          fi
+          tag="${GITHUB_REF_NAME}"
+          gh release create "$tag" \
+            --title "Notepad11 ${tag#v}" \
+            --generate-notes \
+            "${files[@]}"
