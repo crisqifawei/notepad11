@@ -879,14 +879,17 @@ void MainWindow::loadToolbarIcons()
         return;
 
     const int count = normalStrip.width() / normalStrip.height();
-    const QColor transparent = normalStrip.pixelColor(0, 0);
 
-    auto makePixmap = [transparent](const QImage &strip, int index, int targetSize) {
+    // Match native _CreateScaledToolbarImageList(): each strip is passed to
+    // ImageList_AddMasked(..., CLR_DEFAULT) separately, so the transparent key
+    // is the top-left pixel of that strip (16px normal is white, hot/disabled black).
+    auto makePixmap = [](const QImage &strip, int index, int targetSize) {
         if (strip.isNull() || strip.height() <= 0)
             return QPixmap();
         const int cell = strip.height();
         if (index < 0 || (index + 1) * cell > strip.width())
             return QPixmap();
+        const QColor transparent = strip.pixelColor(0, 0);
         QImage image = strip.copy(index * cell, 0, cell, cell).convertToFormat(QImage::Format_ARGB32);
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
