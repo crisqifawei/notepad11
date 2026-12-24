@@ -217,6 +217,7 @@ MainWindow::MainWindow(QWidget *parent)
     createMenus();
     createToolBar();
     createStatusBar();
+    updateToolbarStates();
     applyAppTheme();
     applyEditorSettingsToAll();
     // 工具栏有 39 个位置，1280 的固定宽度在 1366 屏幕上会截掉右侧按钮。
@@ -880,16 +881,17 @@ void MainWindow::loadToolbarIcons()
 
     const int count = normalStrip.width() / normalStrip.height();
 
-    // Match native _CreateScaledToolbarImageList(): each strip is passed to
-    // ImageList_AddMasked(..., CLR_DEFAULT) separately, so the transparent key
-    // is the top-left pixel of that strip (16px normal is white, hot/disabled black).
+    // Match native ImageList_AddMasked(..., CLR_DEFAULT): the transparent key is
+    // the top-left pixel of each bitmap cell (Toolbar.bmp has white key for cells
+    // 0/29/30/31 and black key for the rest), so black/white cell backgrounds
+    // never show up as opaque boxes behind the icons.
     auto makePixmap = [](const QImage &strip, int index, int targetSize) {
         if (strip.isNull() || strip.height() <= 0)
             return QPixmap();
         const int cell = strip.height();
         if (index < 0 || (index + 1) * cell > strip.width())
             return QPixmap();
-        const QColor transparent = strip.pixelColor(0, 0);
+        const QColor transparent = strip.pixelColor(index * cell, 0);
         QImage image = strip.copy(index * cell, 0, cell, cell).convertToFormat(QImage::Format_ARGB32);
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
@@ -902,9 +904,12 @@ void MainWindow::loadToolbarIcons()
         return QPixmap::fromImage(image);
     };
 
+    // On a 1x screen keep the exact 1:1 bitmap pixels; provide a 2x DPR pixmap
+    // only on high-DPI screens so 16px pixel art is not resampled twice.
+    const int maxScale = (devicePixelRatioF() >= 2.0) ? 2 : 1;
     for (int index = 0; index < count; ++index) {
         QIcon icon;
-        for (int scale : { 1, 2 }) {
+        for (int scale = 1; scale <= maxScale; ++scale) {
             const int targetSize = size * scale;
             auto addState = [&](const QImage &strip, QIcon::Mode mode) {
                 QPixmap pm = makePixmap(strip, index, targetSize);
@@ -938,6 +943,11 @@ void MainWindow::applyAppTheme()
         p.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
         qApp->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
         qApp->setPalette(p);
+        // Match native dark toolbar (#141414 background, visible group separators).
+        if (toolbar_)
+            toolbar_->setStyleSheet(QStringLiteral(
+                "QToolBar { background: #141414; border: 0px; }"
+                "QToolBar::separator { background: #333333; width: 1px; margin: 4px 6px; }"));
     } else {
         // 亮色也用 Fusion + 显式亮色调色板，避免 macOS 系统暗色外观让工具栏变暗。
         QPalette p(QColor(QStringLiteral("#f0f0f0")));
@@ -954,6 +964,8 @@ void MainWindow::applyAppTheme()
         p.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
         qApp->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
         qApp->setPalette(p);
+        if (toolbar_)
+            toolbar_->setStyleSheet(QString());
     }
 }
 
@@ -2052,6 +2064,36 @@ void MainWindow::refreshStatus()
     countLabel_->setText(tr("%1 lines | %2 chars")
                              .arg(editor->lines())
                              .arg(static_cast<int>(editor->SendScintilla(QsciScintillaBase::SCI_COUNTCHARACTERS))));
+    updateToolbarStates();
+}
+
+void MainWindow::updateToolbarStates()
+{
+    // Mirror native _UpdateToolbarDelayed() (src/Notepad11.c:6361): disabled
+    // actions render the gray ToolbarDisabled.bmp icons instead of the colored ones.
+    QsciScintilla *editor = currentEditor();
+    const bool hasFile = editor && !states_.value(editor).filePath.isEmpty();
+    const bool hasText = editor && editor->length() > 0;
+    const bool readOnly = editor && editor->isReadOnly();
+    const bool hasSelection = editor && !editor->selectedText().isEmpty();
+    const bool dirty = editor && isDirty(editor);
+
+    auto setEnabled = [this](int index, bool enabled) {
+        if (QAction *action = toolbarActions_.value(index))
+            action->setEnabled(enabled);
+    };
+    setEnabled(22, hasFile);
+    setEnabled(3, dirty);
+    setEnabled(27, !recentFiles_.isEmpty());
+    setEnabled(4, editor && editor->isUndoAvailable() && !readOnly);
+    setEnabled(5, editor && editor->isRedoAvailable() && !readOnly);
+    setEnabled(8, !readOnly);
+    setEnabled(6, hasSelection && !readOnly);
+    setEnabled(7, hasSelection && !readOnly);
+    setEnabled(24, hasText);
+    setEnabled(9, hasText);
+    setEnabled(10, hasText && !readOnly);
+    setEnabled(23, hasText && settings_.folding);
 }
 
 void MainWindow::updateTitle()

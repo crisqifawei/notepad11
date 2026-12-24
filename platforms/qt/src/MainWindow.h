@@ -107,6 +107,7 @@ private:
     void createStatusBar();
     int toolbarIconSize() const;
     void loadToolbarIcons();
+    void updateToolbarStates();
     void setupUi();
     void loadSettings();
     void saveSettings() const;
