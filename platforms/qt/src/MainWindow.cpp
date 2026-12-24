@@ -807,7 +807,7 @@ void MainWindow::createToolBar()
     toolbar_ = addToolBar(tr("Main"));
     toolbar_->setMovable(false);
     toolbar_->setObjectName(QStringLiteral("mainToolBar"));
-    toolbar_->setIconSize(QSize(24, 24));
+    toolbar_->setIconSize(QSize(toolbarIconSize(), toolbarIconSize()));
     toolbar_->setVisible(toolbarVisible_);
 
     // 与原生版 s_tbbMainWnd 前 39 项一致 (src/Notepad11.c:243)。
@@ -831,8 +831,11 @@ void MainWindow::createToolBar()
             toolbar_->addWidget(syntaxToolButton_);
             continue;
         }
-        if (QAction *action = toolbarActions_.value(index))
+        if (QAction *action = toolbarActions_.value(index)) {
             toolbar_->addAction(action);
+            if (QToolButton *btn = qobject_cast<QToolButton *>(toolbar_->widgetForAction(action)))
+                btn->setAutoRaise(true);
+        }
     }
 }
 
@@ -857,41 +860,59 @@ void MainWindow::createStatusBar()
     refreshStatus();
 }
 
+int MainWindow::toolbarIconSize() const
+{
+    // Match native CreateBars(): LargeIconDPI() = 96 * LargeIconScalePrecent (default 150%) = 144 DPI.
+    return (logicalDpiX() >= 144) ? 24 : 16;
+}
+
 void MainWindow::loadToolbarIcons()
 {
-    // 直接使用原生 Notepad4/Notepad11 的 Toolbar2.bmp 三态图标，
-    // 保证工具栏所有按钮视觉统一，语法按钮也使用原生第 14 格图标。
-    const QImage normalStrip(QStringLiteral(":/toolbar/Toolbar2.bmp"));
-    const QImage hotStrip(QStringLiteral(":/toolbar/Toolbar2Hot.bmp"));
-    const QImage disabledStrip(QStringLiteral(":/toolbar/Toolbar2Disabled.bmp"));
+    // 直接使用原生 Notepad4/Notepad11 的 Toolbar(Toolbar2) BMP 三态图标，
+    // 按 DPI 选择 16px/24px 条带，并为 2x 屏幕提供 devicePixelRatio=2 的清晰图标。
+    const int size = toolbarIconSize();
+    const QString suffix = (size == 24) ? QStringLiteral("2") : QString();
+    const QImage normalStrip(QStringLiteral(":/toolbar/Toolbar%1.bmp").arg(suffix));
+    const QImage hotStrip(QStringLiteral(":/toolbar/Toolbar%1Hot.bmp").arg(suffix));
+    const QImage disabledStrip(QStringLiteral(":/toolbar/Toolbar%1Disabled.bmp").arg(suffix));
     if (normalStrip.isNull() || normalStrip.height() <= 0)
         return;
 
-    const int size = normalStrip.height();
-    const int count = normalStrip.width() / size;
+    const int count = normalStrip.width() / normalStrip.height();
     const QColor transparent = normalStrip.pixelColor(0, 0);
 
-    auto makePixmap = [size, transparent](const QImage &strip, int index, int targetSize) {
-        QImage image = strip.copy(index * size, 0, size, size).convertToFormat(QImage::Format_ARGB32);
+    auto makePixmap = [transparent](const QImage &strip, int index, int targetSize) {
+        if (strip.isNull() || strip.height() <= 0)
+            return QPixmap();
+        const int cell = strip.height();
+        if (index < 0 || (index + 1) * cell > strip.width())
+            return QPixmap();
+        QImage image = strip.copy(index * cell, 0, cell, cell).convertToFormat(QImage::Format_ARGB32);
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
                 if (image.pixelColor(x, y) == transparent)
                     image.setPixelColor(x, y, QColor(0, 0, 0, 0));
             }
         }
-        if (targetSize != size)
+        if (targetSize != cell)
             image = image.scaled(targetSize, targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         return QPixmap::fromImage(image);
     };
 
     for (int index = 0; index < count; ++index) {
         QIcon icon;
-        for (int targetSize : { size, size * 2 }) {
-            icon.addPixmap(makePixmap(normalStrip, index, targetSize), QIcon::Normal, QIcon::Off);
-            if (!hotStrip.isNull())
-                icon.addPixmap(makePixmap(hotStrip, index, targetSize), QIcon::Active, QIcon::Off);
-            if (!disabledStrip.isNull())
-                icon.addPixmap(makePixmap(disabledStrip, index, targetSize), QIcon::Disabled, QIcon::Off);
+        for (int scale : { 1, 2 }) {
+            const int targetSize = size * scale;
+            auto addState = [&](const QImage &strip, QIcon::Mode mode) {
+                QPixmap pm = makePixmap(strip, index, targetSize);
+                if (!pm.isNull()) {
+                    pm.setDevicePixelRatio(scale);
+                    icon.addPixmap(pm, mode, QIcon::Off);
+                }
+            };
+            addState(normalStrip, QIcon::Normal);
+            addState(hotStrip, QIcon::Active);
+            addState(disabledStrip, QIcon::Disabled);
         }
         toolbarIcons_.insert(index, icon);
     }

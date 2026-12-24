@@ -4,10 +4,12 @@
         <file alias="logo_png">assets/logo.png</file>
         <file alias="logo_hires">assets/logo_hires.png</file>
     </qresource>
-    <!-- 工具栏图标：键名与原生版 Toolbar2.bmp 的图标索引一致（MainWindow::loadToolbarIcons）。
-         未映射到的索引（15/19/26）原生版也未放按钮。 -->
+    <!-- 工具栏图标：键名与原生版 Toolbar/Toolbar2 BMP 的图标索引一致（MainWindow::loadToolbarIcons）。
+         16px 用于低 DPI，24px 用于 >=144 DPI（匹配原生 LargeIconDPI）。 -->
     <qresource prefix="/toolbar">
-        <!-- 原生 Notepad4/Notepad11 24px 工具栏三态图标。 -->
+        <file alias="Toolbar.bmp">assets/Toolbar.bmp</file>
+        <file alias="ToolbarHot.bmp">assets/ToolbarHot.bmp</file>
+        <file alias="ToolbarDisabled.bmp">assets/ToolbarDisabled.bmp</file>
         <file alias="Toolbar2.bmp">assets/Toolbar2.bmp</file>
         <file alias="Toolbar2Hot.bmp">assets/Toolbar2Hot.bmp</file>
         <file alias="Toolbar2Disabled.bmp">assets/Toolbar2Disabled.bmp</file>
