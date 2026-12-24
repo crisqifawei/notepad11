@@ -1,8 +1,8 @@
 name: Release
 
 # Pushing a v* tag creates a GitHub Release and attaches the checked-in
-# Windows artifacts, using the built-in GITHUB_TOKEN so no local credentials
-# are needed on the publishing machine.
+# Windows artifacts plus a macOS .dmg built from the same tag, using the
+# built-in GITHUB_TOKEN so no local credentials are needed.
 on:
   push:
     tags: ['v*']
@@ -11,25 +11,62 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  windows:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Create release with Windows artifacts
+      - name: Create or update release with Windows artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
           files=(releases/Notepad11-windows-x64-setup-*.exe releases/Notepad11-windows-x64.zip)
           if [ "${#files[@]}" -eq 0 ]; then
-            echo "No release artifacts found" >&2
+            echo "No Windows release artifacts found" >&2
             exit 1
           fi
           tag="${GITHUB_REF_NAME}"
-          gh release create "$tag" \
-            --title "Notepad11 ${tag#v}" \
-            --generate-notes \
-            "${files[@]}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber
+          else
+            gh release create "$tag" \
+              --title "Notepad11 ${tag#v}" \
+              --generate-notes \
+              "${files[@]}"
+          fi
+
+  macos:
+    needs: windows
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Qt and QScintilla
+        run: brew install qt qscintilla2 cmake
+
+      - name: Build macOS dmg
+        run: |
+          QT_PREFIX="$(brew --prefix qt)"
+          QSCI_PREFIX="$(brew --prefix qscintilla2)"
+          QSCI_INC="$QSCI_PREFIX/include"
+          if [ ! -f "$QSCI_INC/Qsci/qsciscintilla.h" ]; then
+            QSCI_INC="$QSCI_PREFIX/include/qt6"
+          fi
+          export PATH="$QT_PREFIX/bin:$PATH"
+          cmake -S platforms/qt -B /tmp/notepad11-qt-build \
+            -DCMAKE_PREFIX_PATH="$QT_PREFIX;/opt/homebrew" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQSCINTILLA_INCLUDE_DIR="$QSCI_INC" \
+            -DQSCINTILLA_LIBRARY="$QSCI_PREFIX/lib/libqscintilla2_qt6.dylib"
+          DMG_OUT="$PWD/Notepad11-macos-arm64-${GITHUB_REF_NAME#v}.dmg" \
+            BUILD_DIR=/tmp/notepad11-qt-build ./platforms/qt/package.sh
+
+      - name: Upload macOS dmg to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" Notepad11-macos-arm64-*.dmg --clobber
