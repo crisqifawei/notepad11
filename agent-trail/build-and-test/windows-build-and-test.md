@@ -55,6 +55,8 @@ if ($LASTEXITCODE -ne 0) { throw "Build failed: $LASTEXITCODE" }
 
 Use the default solution target for integration, as CI does. If a narrower target fails, record its exact command and project context rather than assuming it is universally unsupported. Exit status is required; a fresh `Bin\Release_x64_v145\Notepad11.exe` timestamp alone does not establish a successful build.
 
+For overwrite-style Windows installs, `Build\scripts\Notepad11-native-setup.iss` (native Win32) and `platforms\qt\setup.iss` (Qt) share `AppId=Notepad11`, `UsePreviousAppDir=yes`, and `CloseApplications=force` so upgrades replace files in the existing directory instead of installing beside the old copy. Older per-user installs from `Bin\setup.iss` used a different GUID `AppId`, so `PrepareToInstall` silently runs their `unins000.exe` / `unins001.exe` under `{userpf}\Notepad11`, and `[InstallDelete]` removes Qt runtime files left in the same directory. Evidence: `Build\scripts\Notepad11-native-setup.iss:11-29,37-65,76-85`, `platforms\qt\setup.iss:10-18,37-74`, `Bin\setup.iss:4-7`, successful Inno Setup 6.7.4 compile.
+
 ## Tests and CI
 
 - For upstream PRs and CI runs, pass `--repo notepad11/Notepad11` to `gh` commands. Unqualified commands in a fork checkout can target the fork, returning a missing PR or an unrelated run; confirm the target with `gh repo view --json nameWithOwner`.
