@@ -32,6 +32,8 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
+#include <QProxyStyle>
+#include <QStyleOption>
 #include <QPrintDialog>
 #include <QRectF>
 #include <QRegularExpression>
@@ -103,6 +105,104 @@ namespace {
 
 constexpr int kHighlightIndicator = 16;
 constexpr int kBookmarkMarker = 1;
+
+// Fusion 忽略 QToolBar stylesheet 的 background / ::separator，
+// 用 QProxyStyle 绘制与原生 BTNS_SEP 一致的 1px 竖线。
+class ToolbarStyle : public QProxyStyle
+{
+public:
+    using QProxyStyle::QProxyStyle;
+
+    void drawPrimitive(PrimitiveElement element, const QStyleOption *option,
+                       QPainter *painter, const QWidget *widget) const override
+    {
+        // 原生 BTNS_BUTTON 不画下拉箭头，保留 Qt 菜单弹出行为。
+        if (element == PE_IndicatorArrowDown && widget && widget->parentWidget()
+            && widget->parentWidget()->objectName() == QLatin1String("mainToolBar"))
+            return;
+        if (element == PE_IndicatorToolBarSeparator) {
+            const QRect rect = option->rect.adjusted(0, 4, 0, -4);
+            const int x = rect.left() + rect.width() / 2;
+            painter->fillRect(QRect(x, rect.top(), 1, rect.height()),
+                              QColor(QStringLiteral("#5b5b5b")));
+            return;
+        }
+        QProxyStyle::drawPrimitive(element, option, painter, widget);
+    }
+
+    void drawControl(ControlElement element, const QStyleOption *option,
+                     QPainter *painter, const QWidget *widget) const override
+    {
+        if (element == CE_ToolBar && option) {
+            QProxyStyle::drawControl(element, option, painter, widget);
+            // 原生 rebar 暗色背景 rgbDarkBkgColorRef = #141414。
+            painter->fillRect(option->rect, QColor(QStringLiteral("#141414")));
+            return;
+        }
+        QProxyStyle::drawControl(element, option, painter, widget);
+    }
+
+    int pixelMetric(PixelMetric metric, const QStyleOption *option,
+                    const QWidget *widget) const override
+    {
+        // 原生 TBSTYLE_EX_MIXEDBUTTONS 按钮内边距比 Fusion 默认更紧凑。
+        if (metric == PM_ToolBarItemMargin || metric == PM_ToolBarItemSpacing)
+            return 0;
+        if (metric == PM_ToolBarFrameWidth)
+            return 1;
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+
+    QSize sizeFromContents(ContentsType type, const QStyleOption *option,
+                           const QSize &contentsSize, const QWidget *widget) const override
+    {
+        QSize size = QProxyStyle::sizeFromContents(type, option, contentsSize, widget);
+        if (type == CT_ToolButton) {
+            // 原生 24px 图像列表的按钮节距约 32 物理像素，收紧约 4 物理像素。
+            const qreal dpr = widget ? widget->devicePixelRatioF() : qApp->devicePixelRatio();
+            size.rwidth() -= qMax(0, qRound(4.0 / dpr));
+        }
+        return size;
+    }
+};
+
+// Qt 的 BMP 读取器忽略 32 位 BMP 的 alpha 通道（返回 Format_RGB32），
+// 而原生 LoadImage(..., LR_CREATEDIBSECTION) 保留 alpha；
+// cell 29/30/31 的白色方框正是靠 alpha=0 透明的，需直接解析 BGRA 像素。
+// 实测 ImageList_AddMasked(..., CLR_DEFAULT) 不会遮掉任何 alpha>0 的像素，
+// 图像 DIB 的 alpha 与原始 BGRA 逐像素一致（RGB 仅预乘），故无需再做黑色透明键。
+QImage loadToolbarStrip(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return QImage();
+    const QByteArray data = file.readAll();
+    if (data.size() < 54)
+        return QImage();
+    const uchar *bytes = reinterpret_cast<const uchar *>(data.constData());
+    auto u16 = [&](int off) { return quint16(bytes[off]) | (quint16(bytes[off + 1]) << 8); };
+    auto u32 = [&](int off) {
+        return quint32(bytes[off]) | (quint32(bytes[off + 1]) << 8) |
+               (quint32(bytes[off + 2]) << 16) | (quint32(bytes[off + 3]) << 24);
+    };
+    const int pixelOffset = static_cast<int>(u32(10));
+    const int width = static_cast<qint32>(u32(18));
+    const int height = qAbs(static_cast<qint32>(u32(22)));
+    if (u16(28) != 32 || width <= 0 || height <= 0 ||
+        pixelOffset + width * height * 4 > data.size())
+        return QImage();
+
+    QImage image(width, height, QImage::Format_ARGB32);
+    for (int y = 0; y < height; ++y) {
+        const int bmpY = height - 1 - y; // BMP 正高度为自下而上存储
+        const uchar *row = bytes + pixelOffset + bmpY * width * 4;
+        for (int x = 0; x < width; ++x) {
+            const int o = x * 4;
+            image.setPixel(x, y, qRgba(row[o + 2], row[o + 1], row[o], row[o + 3]));
+        }
+    }
+    return image;
+}
 
 struct LexerDef
 {
@@ -835,8 +935,13 @@ void MainWindow::createToolBar()
         }
         if (QAction *action = toolbarActions_.value(index)) {
             toolbar_->addAction(action);
-            if (QToolButton *btn = qobject_cast<QToolButton *>(toolbar_->widgetForAction(action)))
+            if (QToolButton *btn = qobject_cast<QToolButton *>(toolbar_->widgetForAction(action))) {
                 btn->setAutoRaise(true);
+                // 原生菜单按钮也是 BTNS_BUTTON，不预留独立下拉箭头宽度；
+                // InstantPopup 去掉箭头区并保留点击弹菜单行为。
+                if (action->menu())
+                    btn->setPopupMode(QToolButton::InstantPopup);
+            }
         }
     }
 }
@@ -862,66 +967,60 @@ void MainWindow::createStatusBar()
     refreshStatus();
 }
 
+int MainWindow::toolbarIconCellPx() const
+{
+    // 与原生 CreateBars() 一致：LargeIconDPI() = 96 * LargeIconScalePrecent (默认 150%) = 144 DPI。
+    // Qt6/Windows 的 logicalDpiX() 固定为 96，需乘 devicePixelRatioF() 才是原生 Scintilla_GetWindowDPI() 的物理 DPI。
+    const int physicalDpi = qRound(logicalDpiX() * devicePixelRatioF());
+    return (physicalDpi >= 144) ? 24 : 16;
+}
+
 int MainWindow::toolbarIconSize() const
 {
-    // Match native CreateBars(): LargeIconDPI() = 96 * LargeIconScalePrecent (default 150%) = 144 DPI.
-    return (logicalDpiX() >= 144) ? 24 : 16;
+    // 原生 DpiScaleToolBar 默认关闭，图像列表保持条带原始像素尺寸，不随 DPI 二次缩放。
+    // 将原生像素尺寸换算成 Qt 逻辑尺寸，保证任意 DPR 下绘制结果都是 cellPx 个物理像素。
+    return qMax(1, qRound(toolbarIconCellPx() / devicePixelRatioF()));
 }
 
 void MainWindow::loadToolbarIcons()
 {
-    // 直接使用原生 Notepad4/Notepad11 的 Toolbar(Toolbar2) BMP 三态图标，
-    // 按 DPI 选择 16px/24px 条带，并为 2x 屏幕提供 devicePixelRatio=2 的清晰图标。
-    const int size = toolbarIconSize();
-    const QString suffix = (size == 24) ? QStringLiteral("2") : QString();
-    const QImage normalStrip(QStringLiteral(":/toolbar/Toolbar%1.bmp").arg(suffix));
-    const QImage hotStrip(QStringLiteral(":/toolbar/Toolbar%1Hot.bmp").arg(suffix));
-    const QImage disabledStrip(QStringLiteral(":/toolbar/Toolbar%1Disabled.bmp").arg(suffix));
+    // 直接使用原生 Toolbar(Toolbar2) BMP 三态图标，按物理 DPI 选择 16px/24px 条带，
+    // 并以 devicePixelRatio 精确映射到原生图像列表的物理像素尺寸。
+    const int cellPx = toolbarIconCellPx();
+    const QString suffix = (cellPx == 24) ? QStringLiteral("2") : QString();
+    const QImage normalStrip = loadToolbarStrip(QStringLiteral(":/toolbar/Toolbar%1.bmp").arg(suffix));
+    const QImage hotStrip = loadToolbarStrip(QStringLiteral(":/toolbar/Toolbar%1Hot.bmp").arg(suffix));
+    const QImage disabledStrip = loadToolbarStrip(QStringLiteral(":/toolbar/Toolbar%1Disabled.bmp").arg(suffix));
     if (normalStrip.isNull() || normalStrip.height() <= 0)
         return;
 
     const int count = normalStrip.width() / normalStrip.height();
 
-    // Match native ImageList_AddMasked(..., CLR_DEFAULT): CLR_DEFAULT masks out
-    // black pixels across the whole strip, so the white icon boxes on cells
-    // 0/29/30/31 stay visible exactly as in the native Win32 toolbar.
     auto makePixmap = [](const QImage &strip, int index, int targetSize) {
         if (strip.isNull() || strip.height() <= 0)
             return QPixmap();
         const int cell = strip.height();
         if (index < 0 || (index + 1) * cell > strip.width())
             return QPixmap();
-        const QColor transparent(0, 0, 0);
-        QImage image = strip.copy(index * cell, 0, cell, cell).convertToFormat(QImage::Format_ARGB32);
-        for (int y = 0; y < image.height(); ++y) {
-            for (int x = 0; x < image.width(); ++x) {
-                if (image.pixelColor(x, y) == transparent)
-                    image.setPixelColor(x, y, QColor(0, 0, 0, 0));
-            }
-        }
+        QImage image = strip.copy(index * cell, 0, cell, cell);
         if (targetSize != cell)
             image = image.scaled(targetSize, targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         return QPixmap::fromImage(image);
     };
 
-    // On a 1x screen keep the exact 1:1 bitmap pixels; provide a 2x DPR pixmap
-    // only on high-DPI screens so 16px pixel art is not resampled twice.
-    const int maxScale = (devicePixelRatioF() >= 2.0) ? 2 : 1;
+    const qreal dpr = devicePixelRatioF();
     for (int index = 0; index < count; ++index) {
         QIcon icon;
-        for (int scale = 1; scale <= maxScale; ++scale) {
-            const int targetSize = size * scale;
-            auto addState = [&](const QImage &strip, QIcon::Mode mode) {
-                QPixmap pm = makePixmap(strip, index, targetSize);
-                if (!pm.isNull()) {
-                    pm.setDevicePixelRatio(scale);
-                    icon.addPixmap(pm, mode, QIcon::Off);
-                }
-            };
-            addState(normalStrip, QIcon::Normal);
-            addState(hotStrip, QIcon::Active);
-            addState(disabledStrip, QIcon::Disabled);
-        }
+        auto addState = [&](const QImage &strip, QIcon::Mode mode) {
+            QPixmap pm = makePixmap(strip, index, cellPx);
+            if (!pm.isNull()) {
+                pm.setDevicePixelRatio(dpr);
+                icon.addPixmap(pm, mode, QIcon::Off);
+            }
+        };
+        addState(normalStrip, QIcon::Normal);
+        addState(hotStrip, QIcon::Active);
+        addState(disabledStrip, QIcon::Disabled);
         toolbarIcons_.insert(index, icon);
     }
 }
@@ -941,13 +1040,10 @@ void MainWindow::applyAppTheme()
         p.setColor(QPalette::ToolTipText, QColor(QStringLiteral("#dedede")));
         p.setColor(QPalette::Highlight, QColor(QStringLiteral("#4f51e0")));
         p.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
-        qApp->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+        qApp->setStyle(new ToolbarStyle(QStyleFactory::create(QStringLiteral("Fusion"))));
         qApp->setPalette(p);
-        // Match native dark toolbar (#141414 background, visible group separators).
         if (toolbar_)
-            toolbar_->setStyleSheet(QStringLiteral(
-                "QToolBar { background: #141414; border: 0px; }"
-                "QToolBar::separator { background: #5b5b5b; width: 1px; margin: 4px 6px; }"));
+            toolbar_->setStyleSheet(QStringLiteral("QToolBar { border: 0px; }"));
     } else {
         // 亮色也用 Fusion + 显式亮色调色板，避免 macOS 系统暗色外观让工具栏变暗。
         QPalette p(QColor(QStringLiteral("#f0f0f0")));

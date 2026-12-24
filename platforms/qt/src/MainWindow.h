@@ -105,6 +105,7 @@ private:
     void setLanguage(const QString &lang);
     void createToolBar();
     void createStatusBar();
+    int toolbarIconCellPx() const;
     int toolbarIconSize() const;
     void loadToolbarIcons();
     void updateToolbarStates();
