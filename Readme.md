@@ -109,7 +109,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Version.ps1
 Build\Build_x64.cmd Release
 ```
 
-The linked executable is written to `Bin\Release_x64_v143\Notepad11.exe` (`v145` on Visual Studio 2026). `Bin\` is git-ignored; distributable Windows binaries are kept in `releases\` (for example `releases\Notepad11-windows-x64-7.26.1223.1.exe`). After replacing `res\Notepad11.ico`, rebuild `src\Notepad11.vcxproj` with `/t:Rebuild` so the new icon is embedded.
+The linked executable is written to `Bin\Release_x64_v143\Notepad11.exe` (`v145` on Visual Studio 2026), alongside `lng\` language resources and the `minipath.exe` / `np11encrypt.exe` companion tools. `Bin\` is git-ignored; distributable Windows packages are kept in `releases\` (for example `releases\Notepad11-windows-x64-7.26.1223.1.zip`, which preserves the full runtime layout so localized UI loads correctly). After replacing `res\Notepad11.ico`, rebuild `src\Notepad11.vcxproj` with `/t:Rebuild` so the new icon is embedded.
 
 ### Qt cross-platform edition
 
